@@ -33,6 +33,33 @@ public sealed record IssueStageRow(IssueStageView Stage)
     public string When => Stage.DecidedAt?.ToLocalTime().ToString("dd MMM yyyy, HHmm' Hrs'", Localization.Loc.Instance.Culture) ?? string.Empty;
 }
 
+/// <summary>One recorded event of a permanent issue (who did what, and when).</summary>
+public sealed record IssueEventRow(IssueEventView Event)
+{
+    public string What
+    {
+        get
+        {
+            var key = "IssueEvent." + Event.EventCode;
+            var text = Localization.Loc.Instance[key];
+            if (!text.StartsWith('[') )
+            {
+                return text;
+            }
+
+            // An event with no translation yet: show its code in plain words rather than a raw key.
+            var words = Event.EventCode.Replace('_', ' ').ToLowerInvariant();
+            return char.ToUpperInvariant(words[0]) + words[1..];
+        }
+    }
+
+    public string By => Event.ActorName ?? "—";
+
+    public string When => Event.OccurredAt.ToLocalTime().ToString("dd MMM yyyy, HHmm' Hrs'", Localization.Loc.Instance.Culture);
+
+    public string Stage => Event.StageCode is { } s ? Localization.Loc.Instance["IssueStage." + s] : string.Empty;
+}
+
 /// <summary>Shows what the API recorded for one permanent issue, for the HAV portal and the issue desk.</summary>
 public static class IssueDetailText
 {
@@ -128,12 +155,23 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
     [ObservableProperty]
     public partial string? EntitlementBasis { get; set; }
 
+    /// <summary>Optional date by which the item is needed.</summary>
+    [ObservableProperty]
+    public partial DateTime? RequiredBy { get; set; }
+
     [ObservableProperty]
     public partial string? Remarks { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanWitness), nameof(CanSubmitSelected))]
     public partial PermanentIssueRow? Selected { get; set; }
+
+    /// <summary>Purpose and entitlement basis of the selected returned demand, editable before it is sent again.</summary>
+    [ObservableProperty]
+    public partial string? CorrectPurpose { get; set; }
+
+    [ObservableProperty]
+    public partial string? CorrectBasis { get; set; }
 
     [ObservableProperty]
     public partial string? Problem { get; set; }
@@ -196,6 +234,8 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
         {
             var detail = await Api.PermanentIssueAsync(row.Item.DemandId, ct);
             Detail = detail;
+            CorrectPurpose = detail.Purpose;
+            CorrectBasis = detail.EntitlementBasis;
             DetailSummary = IssueDetailText.Summarise(detail);
             OnPropertyChanged(nameof(CanPrintVoucher));
             OnPropertyChanged(nameof(CanPrintChargeSheet));
@@ -225,13 +265,14 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
         if (await RunActionAsync(async () =>
             {
                 created = await Api.CreatePermanentIssueAsync(
-                    new CreatePermanentIssue(UnitId, SelectedSoldier.PersonId, SelectedItemType.Id, Purpose.Trim(), EntitlementBasis.Trim(), null, string.IsNullOrWhiteSpace(Remarks) ? null : Remarks.Trim()), ct, _attempt);
+                    new CreatePermanentIssue(UnitId, SelectedSoldier.PersonId, SelectedItemType.Id, Purpose.Trim(), EntitlementBasis.Trim(), RequiredBy is { } due ? DateOnly.FromDateTime(due) : null, string.IsNullOrWhiteSpace(Remarks) ? null : Remarks.Trim()), ct, _attempt);
                 await Api.SubmitPermanentIssueAsync(created.DemandId, ct, _attempt + "-submit");
             }))
         {
             Announce(UserMessage.Success(L.Format("Hav.Raised", created!.DemandNumber), created.IdenticalItemHeld ? L["Hav.Raised.Duplicate"] : L["Hav.Raised.Detail"]), L.Format("Hav.Raised", created.DemandNumber), created.DemandNumber);
             _attempt = Guid.NewGuid().ToString("N");
             Purpose = EntitlementBasis = Remarks = null;
+            RequiredBy = null;
             await LoadSafelyAsync(ct);
         }
     }
@@ -256,7 +297,27 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
     [RelayCommand]
     private async Task ResubmitAsync(CancellationToken ct)
     {
-        if (Selected is { } row && await RunActionAsync(() => Api.SubmitPermanentIssueAsync(row.Item.DemandId, ct, Guid.NewGuid().ToString("N"))))
+        if (Selected is not { } row)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(CorrectPurpose) || string.IsNullOrWhiteSpace(CorrectBasis))
+        {
+            Problem = L["Hav.Problem.Missing"];
+            return;
+        }
+
+        var corrected = Detail is { } d && (CorrectPurpose.Trim() != d.Purpose || CorrectBasis.Trim() != d.EntitlementBasis);
+        if (await RunActionAsync(async () =>
+            {
+                if (corrected)
+                {
+                    await Api.UpdatePermanentIssueAsync(row.Item.DemandId, new UpdatePermanentIssue(CorrectPurpose.Trim(), CorrectBasis.Trim(), Detail!.RequiredBy, Detail.Remarks), ct);
+                }
+
+                await Api.SubmitPermanentIssueAsync(row.Item.DemandId, ct, Guid.NewGuid().ToString("N"));
+            }))
         {
             await LoadSafelyAsync(ct);
         }

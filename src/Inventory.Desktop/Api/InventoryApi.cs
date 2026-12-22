@@ -282,6 +282,8 @@ public sealed class InventoryApi(ApiClient client)
     public Task<DemandSubmitted> SubmitPermanentIssueAsync(Guid demandId, CancellationToken ct, string? idempotencyKey = null) =>
         client.PostAsync<DemandSubmitted>($"api/permanent-issues/{Id(demandId)}/submit", null, ct, idempotencyKey);
 
+    public Task UpdatePermanentIssueAsync(Guid demandId, UpdatePermanentIssue command, CancellationToken ct) => client.PutAsync($"api/permanent-issues/{Id(demandId)}", command, ct);
+
     public Task CancelPermanentIssueAsync(Guid demandId, string reason, CancellationToken ct) => client.PostAsync($"api/permanent-issues/{Id(demandId)}/cancel", new ReasonRequest(reason), ct);
 
     public Task ReserveSerialAsync(Guid demandId, Guid serialId, CancellationToken ct) => client.PostAsync($"api/permanent-issues/{Id(demandId)}/reserve", new ReserveSerialRequest(serialId), ct);
