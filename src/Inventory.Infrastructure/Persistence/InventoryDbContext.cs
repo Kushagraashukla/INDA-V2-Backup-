@@ -138,6 +138,14 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
     public DbSet<TrainingFiring> TrainingFirings => Set<TrainingFiring>();
 
     public DbSet<CaseEntry> CaseEntries => Set<CaseEntry>();
+    public DbSet<RepairFlow> RepairFlows => Set<RepairFlow>();
+    public DbSet<RepairFlowDefect> RepairFlowDefects => Set<RepairFlowDefect>();
+    public DbSet<RepairStageHistory> RepairStageHistories => Set<RepairStageHistory>();
+    public DbSet<RepairAssessment> RepairAssessments => Set<RepairAssessment>();
+    public DbSet<RepairReview> RepairReviews => Set<RepairReview>();
+    public DbSet<RepairDemand> RepairDemands => Set<RepairDemand>();
+    public DbSet<RepairDispatch> RepairDispatches => Set<RepairDispatch>();
+    public DbSet<RepairAcceptance> RepairAcceptances => Set<RepairAcceptance>();
 
     // Reconciliation (T52–T56)
     public DbSet<Verification> Verifications => Set<Verification>();

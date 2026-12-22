@@ -29,6 +29,8 @@ public static class SchemaSql
         public const string ScheduleEventBased = "mnt_schedule: event-based inspection types cannot be scheduled";
         public const string InspectionTemplateActive = "mnt_inspection: checklist template must be ACTIVE";
         public const string ResponseTemplate = "mnt_inspection_response: checklist item is not from the inspection's template";
+        public const string RepairFlowCaseItem = "mnt_repair_flow: case belongs to a different item";
+        public const string CaseItemLocked = "mnt_case: item cannot change while a repair flow references the case";
         public const string DemandLineEditable = "dmd_demand_line: lines can be changed only while the demand is a draft or returned for correction";
     }
 
@@ -44,13 +46,14 @@ public static class SchemaSql
         "asg_assignment",
         "apr_rule", "apr_rule_step", "apr_request", "apr_request_step",
         "mnt_inspection_type", "mnt_checklist_template", "mnt_schedule", "mnt_inspection", "mnt_defect", "mnt_case",
+        "mnt_repair_flow", "mnt_repair_demand", "mnt_repair_dispatch", "mnt_repair_review",
         "rec_verification", "rec_discrepancy",
         "dmd_demand", "dmd_permanent_issue", "dmd_issue_reservation", "dmd_issue_order", "dmd_issue_handover", "dmd_delegation",
     ];
 
     /// <summary>Insert-only tables: no UPDATE and no DELETE ever (§6.2).</summary>
     public static IReadOnlyList<string> AppendOnlyTables { get; } =
-        ["trx_ledger_entry", "aud_entry", "aud_security_event", "rpt_generated_report", "rpt_generated_report_content", "mnt_case_entry", "rec_discrepancy_note", "dmd_demand_event", "dmd_external_stage", "dmd_issue_event", "trx_document_acknowledgement", "rec_private_arm_movement"];
+        ["trx_ledger_entry", "aud_entry", "aud_security_event", "rpt_generated_report", "rpt_generated_report_content", "mnt_case_entry", "mnt_repair_stage_history", "mnt_repair_assessment", "mnt_repair_acceptance", "rec_discrepancy_note", "dmd_demand_event", "dmd_external_stage", "dmd_issue_event", "trx_document_acknowledgement", "rec_private_arm_movement"];
 
     // Final states after which a row is frozen (§7.1): table → SQL condition on OLD.
     private static readonly (string Table, string FrozenWhen)[] FrozenTables =
@@ -170,8 +173,21 @@ public static class SchemaSql
         return triggers;
     }
 
+    // A repair flow that names a case must name the same item as the case (new-table side only).
+    private const string RepairFlowCaseMismatch = """
+        NEW.case_id IS NOT NULL AND (SELECT serialized_item_id FROM mnt_case WHERE id = NEW.case_id) IS NOT NEW.serialized_item_id
+        """;
+
+    // W4 Phase 2 (C-1): reverse side of the case/item rule above. Refuses a change of a case's item while a repair flow references the case.
+    private const string CaseItemChangedWhileFlowExists = """
+        NEW.serialized_item_id IS NOT OLD.serialized_item_id AND EXISTS (SELECT 1 FROM mnt_repair_flow WHERE case_id = OLD.id)
+        """;
+
     private static readonly (string Name, string Sql)[] RuleTriggers =
     [
+        Trigger("trg_mnt_case_item_locked", "BEFORE UPDATE OF serialized_item_id ON mnt_case", CaseItemChangedWhileFlowExists, Messages.CaseItemLocked),
+        Trigger("trg_mnt_repair_flow_case_item_ins", "BEFORE INSERT ON mnt_repair_flow", RepairFlowCaseMismatch, Messages.RepairFlowCaseItem),
+        Trigger("trg_mnt_repair_flow_case_item_upd", "BEFORE UPDATE OF case_id, serialized_item_id ON mnt_repair_flow", RepairFlowCaseMismatch, Messages.RepairFlowCaseItem),
         Trigger("trg_org_unit_level_rule_insert", "BEFORE INSERT ON org_unit", UnitLevelRuleViolation, Messages.UnitLevelRule),
         Trigger(
             "trg_org_unit_level_rule_update",

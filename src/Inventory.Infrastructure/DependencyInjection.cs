@@ -81,6 +81,11 @@ public static class DependencyInjection
         services.AddScoped<IAssignmentData, AssignmentData>();
         services.AddScoped<IApprovalData, ApprovalData>();
         services.AddScoped<IMaintenanceData, MaintenanceData>();
+        services.AddScoped<IRepairFlowData, RepairFlowData>();
+        services.AddScoped<IRepairLegData, RepairLegData>();
+        services.AddScoped<IRepairDispatchData, RepairDispatchData>();
+        services.AddScoped<IRepairLegConsistencyData, RepairLegConsistencyData>();
+        services.AddScoped<IRepairLinkCleanupData, RepairLinkCleanupData>();
         services.AddScoped<IReconciliationData, ReconciliationData>();
         services.AddScoped<IRecordNumbers, RecordNumbers>();
         services.AddScoped<IReportingData, ReportingData>();

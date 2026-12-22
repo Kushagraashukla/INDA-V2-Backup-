@@ -62,6 +62,9 @@ public static class DependencyInjection
         services.AddScoped<DutyDrawGuard>();
         services.AddScoped<ServiceabilityPostingGuard>();
         services.AddScoped<ReversalServiceabilityGuard>();
+        services.AddScoped<OpenRepairFlowGuard>();
+        services.AddScoped<RepairLegLookup>();
+        services.AddScoped<IDocumentEventHandler, RepairLegReversalHandler>();
         services.AddScoped<TrainingService>();
         services.AddScoped<WorkflowQueries>();
 
@@ -93,6 +96,11 @@ public static class DependencyInjection
         services.AddScoped<DutyQueries>();
         services.AddScoped<ReturnRequestService>();
         services.AddScoped<IReturnAccessGate, PendingApprovalReturnAccessGate>();
+        services.AddScoped<RepairFlowService>();
+        services.AddScoped<IRepairAccessGate, PendingApprovalRepairAccessGate>();
+        services.AddScoped<RepairDispatchService>();
+        services.AddScoped<RepairLegConsistencyChecker>();
+        services.AddScoped<IRepairDispatchAccessGate, PendingApprovalRepairDispatchAccessGate>();
         services.AddScoped<IApprovalOutcomeHandler, DutyIndentApprovalHandler>();
         services.AddScoped<IDocumentEventHandler, DutyDocumentHandler>();
         services.AddScoped<PermanentIssueQueries>();
@@ -103,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<IPostingCheck>(sp => sp.GetRequiredService<DutyDrawGuard>());
         services.AddScoped<IPostingCheck>(sp => sp.GetRequiredService<ServiceabilityPostingGuard>());
         services.AddScoped<IPostingCheck>(sp => sp.GetRequiredService<ReversalServiceabilityGuard>());
+        services.AddScoped<IPostingCheck>(sp => sp.GetRequiredService<OpenRepairFlowGuard>());
 
         return services;
     }

@@ -36,6 +36,8 @@ internal sealed class EfUnitOfWork(InventoryDbContext dbContext) : IUnitOfWork
         (SchemaSql.Messages.IdentifierCorrectionKind, "Identifier corrections can only be added to an identifier-correction document."),
         (SchemaSql.Messages.ScheduleEventBased, "Event-based inspection types cannot be scheduled."),
         (SchemaSql.Messages.InspectionTemplateActive, "Only an active checklist template can be used for an inspection."),
+        (SchemaSql.Messages.RepairFlowCaseItem, "The maintenance case belongs to a different item than the repair record."),
+        (SchemaSql.Messages.CaseItemLocked, "The maintenance case cannot be moved to a different item while a repair record references it."),
         (SchemaSql.Messages.ResponseTemplate, "The checklist parameter does not belong to the inspection's template."),
     ];
 

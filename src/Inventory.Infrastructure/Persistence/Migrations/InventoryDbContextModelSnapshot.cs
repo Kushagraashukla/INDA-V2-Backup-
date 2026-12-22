@@ -3881,6 +3881,453 @@ namespace Inventory.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairAcceptance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AcceptedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<Guid>("AcceptedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("accepted_by_user_id");
+
+                    b.Property<Guid?>("DispatchId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("dispatch_id");
+
+                    b.Property<string>("Findings")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("findings");
+
+                    b.Property<Guid>("FlowId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("flow_id");
+
+                    b.Property<Guid?>("InspectionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("inspection_id");
+
+                    b.Property<string>("ResultCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("result_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mnt_repair_acceptance");
+
+                    b.ToTable("mnt_repair_acceptance", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mnt_repair_acceptance_id_length", "length(id) = 36");
+
+                            t.HasCheckConstraint("ck_mnt_repair_acceptance_result_code", "result_code IN ('ACCEPTED','NOT_ACCEPTED')");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairAssessment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AssessedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("assessed_at");
+
+                    b.Property<Guid>("AssessedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("assessed_by_user_id");
+
+                    b.Property<int>("AssessmentNo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("assessment_no");
+
+                    b.Property<string>("ClassificationCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("classification_code");
+
+                    b.Property<string>("Findings")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("findings");
+
+                    b.Property<Guid>("FlowId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("flow_id");
+
+                    b.Property<Guid?>("InspectionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("inspection_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mnt_repair_assessment");
+
+                    b.HasAlternateKey("Id", "FlowId")
+                        .HasName("ux_mnt_repair_assessment_id_flow_id");
+
+                    b.HasIndex("FlowId", "AssessmentNo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_assessment_flow_id_assessment_no");
+
+                    b.ToTable("mnt_repair_assessment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mnt_repair_assessment_assessment_no", "assessment_no >= 1");
+
+                            t.HasCheckConstraint("ck_mnt_repair_assessment_classification_code", "length(trim(classification_code)) > 0");
+
+                            t.HasCheckConstraint("ck_mnt_repair_assessment_id_length", "length(id) = 36");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairDemand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovalRequestId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approval_request_id");
+
+                    b.Property<string>("AuthorityReference")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("authority_reference");
+
+                    b.Property<string>("CancelledAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<string>("DemandNumber")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("demand_number");
+
+                    b.Property<Guid>("FlowId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("flow_id");
+
+                    b.Property<string>("RaisedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("raised_at");
+
+                    b.Property<Guid>("RaisedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("raised_by_user_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mnt_repair_demand");
+
+                    b.HasIndex("DemandNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_demand_demand_number");
+
+                    b.HasIndex("FlowId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_demand_flow_id_live")
+                        .HasFilter("cancelled_at IS NULL");
+
+                    b.ToTable("mnt_repair_demand", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mnt_repair_demand_id_length", "length(id) = 36");
+
+                            t.HasCheckConstraint("ck_mnt_repair_demand_status_code", "length(trim(status_code)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairDispatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ApprovalRequestId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("approval_request_id");
+
+                    b.Property<Guid?>("DispatchDocumentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("dispatch_document_id");
+
+                    b.Property<Guid>("FlowId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("flow_id");
+
+                    b.Property<string>("LegCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("leg_code");
+
+                    b.Property<Guid?>("ReceiptDocumentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("receipt_document_id");
+
+                    b.Property<int>("RoundNo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("round_no");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("StatusCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status_code");
+
+                    b.Property<string>("WorkshopReference")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("workshop_reference");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mnt_repair_dispatch");
+
+                    b.HasAlternateKey("Id", "FlowId")
+                        .HasName("ux_mnt_repair_dispatch_id_flow_id");
+
+                    b.HasIndex("DispatchDocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_dispatch_dispatch_document_id")
+                        .HasFilter("dispatch_document_id IS NOT NULL");
+
+                    b.HasIndex("FlowId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_dispatch_flow_id_live_leg")
+                        .HasFilter("status_code = 'AUTHORISED' AND receipt_document_id IS NULL");
+
+                    b.HasIndex("ReceiptDocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_dispatch_receipt_document_id")
+                        .HasFilter("receipt_document_id IS NOT NULL");
+
+                    b.HasIndex("FlowId", "RoundNo", "LegCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_dispatch_flow_id_round_no_leg_code");
+
+                    b.ToTable("mnt_repair_dispatch", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mnt_repair_dispatch_id_length", "length(id) = 36");
+
+                            t.HasCheckConstraint("ck_mnt_repair_dispatch_leg_code", "leg_code IN ('OUTWARD','RETURN')");
+
+                            t.HasCheckConstraint("ck_mnt_repair_dispatch_round_no", "round_no >= 1");
+
+                            t.HasCheckConstraint("ck_mnt_repair_dispatch_status_code", "status_code IN ('AUTHORISED','CANCELLED')");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairFlow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CaseId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("case_id");
+
+                    b.Property<string>("CloseOutcomeCode")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("close_outcome_code");
+
+                    b.Property<string>("ClosedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("OpenedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid>("OpenedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("opened_by_user_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("row_version");
+
+                    b.Property<Guid>("SerializedItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("serialized_item_id");
+
+                    b.Property<string>("StageCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("stage_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mnt_repair_flow");
+
+                    b.HasIndex("SerializedItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_flow_serialized_item_id_open")
+                        .HasFilter("closed_at IS NULL");
+
+                    b.ToTable("mnt_repair_flow", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mnt_repair_flow_closed_pair", "(closed_at IS NULL) = (close_outcome_code IS NULL)");
+
+                            t.HasCheckConstraint("ck_mnt_repair_flow_id_length", "length(id) = 36");
+
+                            t.HasCheckConstraint("ck_mnt_repair_flow_stage_code", "length(trim(stage_code)) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairFlowDefect", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DefectId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("defect_id");
+
+                    b.Property<Guid>("FlowId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("flow_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mnt_repair_flow_defect");
+
+                    b.HasIndex("DefectId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_flow_defect_defect_id");
+
+                    b.ToTable("mnt_repair_flow_defect", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mnt_repair_flow_defect_id_length", "length(id) = 36");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("assessment_id");
+
+                    b.Property<Guid>("FlowId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("flow_id");
+
+                    b.Property<string>("QmInformedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("qm_informed_at");
+
+                    b.Property<Guid?>("QmInformedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("qm_informed_by_user_id");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("remarks");
+
+                    b.Property<string>("ReviewedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid>("ReviewedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<long>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("row_version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mnt_repair_review");
+
+                    b.HasIndex("AssessmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_review_assessment_id");
+
+                    b.ToTable("mnt_repair_review", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mnt_repair_review_id_length", "length(id) = 36");
+
+                            t.HasCheckConstraint("ck_mnt_repair_review_qm_informed_pair", "(qm_informed_by_user_id IS NULL) = (qm_informed_at IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairStageHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChangedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid>("ChangedByUserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("changed_by_user_id");
+
+                    b.Property<Guid>("FlowId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("flow_id");
+
+                    b.Property<string>("FromStage")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("from_stage");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("seq");
+
+                    b.Property<string>("ToStage")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("to_stage");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mnt_repair_stage_history");
+
+                    b.HasIndex("FlowId", "Seq")
+                        .IsUnique()
+                        .HasDatabaseName("ux_mnt_repair_stage_history_flow_id_seq");
+
+                    b.ToTable("mnt_repair_stage_history", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_mnt_repair_stage_history_id_length", "length(id) = 36");
+
+                            t.HasCheckConstraint("ck_mnt_repair_stage_history_seq", "seq >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.TrainingFiring", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7641,6 +8088,198 @@ namespace Inventory.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_mnt_case_serialized_item_id");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairAcceptance", b =>
+                {
+                    b.HasOne("Inventory.Domain.Modules.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AcceptedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_acceptance_accepted_by_user_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairFlow", null)
+                        .WithMany()
+                        .HasForeignKey("FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_acceptance_flow_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.Inspection", null)
+                        .WithMany()
+                        .HasForeignKey("InspectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_acceptance_inspection_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairDispatch", null)
+                        .WithMany()
+                        .HasForeignKey("DispatchId", "FlowId")
+                        .HasPrincipalKey("Id", "FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_acceptance_dispatch_id_flow_id");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairAssessment", b =>
+                {
+                    b.HasOne("Inventory.Domain.Modules.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssessedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_assessment_assessed_by_user_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairFlow", null)
+                        .WithMany()
+                        .HasForeignKey("FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_assessment_flow_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.Inspection", null)
+                        .WithMany()
+                        .HasForeignKey("InspectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_assessment_inspection_id");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairDemand", b =>
+                {
+                    b.HasOne("Inventory.Domain.Modules.Approvals.ApprovalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_demand_approval_request_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairFlow", null)
+                        .WithMany()
+                        .HasForeignKey("FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_demand_flow_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("RaisedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_demand_raised_by_user_id");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairDispatch", b =>
+                {
+                    b.HasOne("Inventory.Domain.Modules.Approvals.ApprovalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovalRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_dispatch_approval_request_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Transactions.TransactionDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DispatchDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_dispatch_dispatch_document_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairFlow", null)
+                        .WithMany()
+                        .HasForeignKey("FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_dispatch_flow_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Transactions.TransactionDocument", null)
+                        .WithMany()
+                        .HasForeignKey("ReceiptDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_dispatch_receipt_document_id");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairFlow", b =>
+                {
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.MaintenanceCase", null)
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_flow_case_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("OpenedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_flow_opened_by_user_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Inventory.SerializedItem", null)
+                        .WithMany()
+                        .HasForeignKey("SerializedItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_flow_serialized_item_id");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairFlowDefect", b =>
+                {
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.Defect", null)
+                        .WithMany()
+                        .HasForeignKey("DefectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_flow_defect_defect_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairFlow", null)
+                        .WithMany()
+                        .HasForeignKey("FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_flow_defect_flow_id");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairReview", b =>
+                {
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairFlow", null)
+                        .WithMany()
+                        .HasForeignKey("FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_review_flow_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("QmInformedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_mnt_repair_review_qm_informed_by_user_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_review_reviewed_by_user_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairAssessment", null)
+                        .WithMany()
+                        .HasForeignKey("AssessmentId", "FlowId")
+                        .HasPrincipalKey("Id", "FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_review_assessment_id_flow_id");
+                });
+
+            modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.RepairStageHistory", b =>
+                {
+                    b.HasOne("Inventory.Domain.Modules.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_stage_history_changed_by_user_id");
+
+                    b.HasOne("Inventory.Domain.Modules.Maintenance.RepairFlow", null)
+                        .WithMany()
+                        .HasForeignKey("FlowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mnt_repair_stage_history_flow_id");
                 });
 
             modelBuilder.Entity("Inventory.Domain.Modules.Maintenance.TrainingFiring", b =>

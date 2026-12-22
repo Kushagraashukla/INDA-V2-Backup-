@@ -73,6 +73,12 @@ public sealed partial class DatabaseInitializer(
             pending = [.. known.Except(applied, StringComparer.Ordinal)];
             if (pending.Count > 0)
             {
+                // Only when this run would go on to migrate: a lock row left by an interrupted run makes EF wait forever (W4.26, W4.28).
+                if (applied.Count == 0 || settings.ApplyMigrations)
+                {
+                    StopOnLeftOverMigrationLock();
+                }
+
                 if (applied.Count > 0)
                 {
                     if (!settings.ApplyMigrations)
@@ -114,6 +120,29 @@ public sealed partial class DatabaseInitializer(
             return new DatabaseInitialization(created, pending, backup, setupPending, tokenFile);
         }
     }
+
+    /// <summary>
+    /// Read-only. A lock row with no other process holding the file is reported and startup stops before a backup is taken or a
+    /// migration is attempted. The row is never cleared here: who may clear it, and after how long, is an owner decision (W4.28 §7).
+    /// A lock row while another process holds the file is left to the existing wait; an inconclusive check changes nothing.
+    /// </summary>
+    private void StopOnLeftOverMigrationLock()
+    {
+        switch (MigrationLockProbe.Inspect(location.FullPath))
+        {
+            case MigrationLockState.LockAndNoOtherProcessHoldsTheFile:
+                throw new InvalidOperationException(
+                    "A migration lock was left in the database and no other process has the database file open, so a previous migration run most likely did not finish. " +
+                    "Startup stopped before changing anything; the lock was not cleared. Recovery is not automatic and its procedure is a pending owner decision.");
+            case MigrationLockState.LockAndFileHeldByAnotherProcess:
+                LogMigrationLockHeld(logger, location.FullPath);
+                break;
+        }
+    }
+
+    [LoggerMessage(EventId = 2003, Level = LogLevel.Warning,
+        Message = "A migration lock exists in {Path} and another process has the database open; waiting for it as before. No lock was changed.")]
+    private static partial void LogMigrationLockHeld(ILogger logger, string path);
 
     private static bool IsForeignDatabase(string path)
     {
