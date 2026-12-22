@@ -1198,6 +1198,7 @@
   "Access.HandoverWitness": "Witness permanent-issue handovers",
   "Access.RosterManage": "Maintain the leave and delegate roster",
   "Access.AmmunitionAccount": "Keep the ammunition account",
+  "Action.DMD.DUTY_INDENT": "Daily duty indent (items for a duty, parade or training)",
   "Action.DMD.PERMANENT_ISSUE": "Permanent issue of an item",
   "Approvals.Approve.ConsequenceW1": "Approving moves this permanent issue to its next step. It does not issue the item or change stock.",
   "Roster.Col.Delegate": "Delegate",

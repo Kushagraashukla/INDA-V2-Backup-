@@ -116,8 +116,8 @@
               </WrapPanel>
             </StackPanel>
           </Border>
-          <TextBlock Text="{l:T Hav.Section.History}" Style="{StaticResource Text.Overline}" Margin="0,0,0,8" />
-          <Border Style="{StaticResource Panel.Flush}">
+          <TextBlock Text="{l:T Hav.Section.History}" Style="{StaticResource Text.Overline}" Margin="0,0,0,8" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}" />
+          <Border Style="{StaticResource Panel.Flush}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
             <DataGrid ItemsSource="{Binding History}" MaxHeight="220" AutomationProperties.Name="{l:T Hav.Section.History}">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="{l:T Hav.Col.Step}" Binding="{Binding Stage.StepNo}" Width="60" />

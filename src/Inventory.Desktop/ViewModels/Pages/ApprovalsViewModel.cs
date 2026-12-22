@@ -160,6 +160,57 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
                 SubjectDemandId = r.SubjectId;
             }
 
+            if (r.SubjectType == "dmd_duty_indent")
+            {
+                var indent = await Api.DutyIndentAsync(r.SubjectId, CancellationToken.None);
+                var i = indent.Item;
+                SubjectFacts.Add(new(L["DutyIndent.Field.Activity"], L["DutyActivity." + i.ActivityTypeCode]));
+                SubjectFacts.Add(new(L["DutyIndent.Field.Reference"], i.DutyReference));
+                SubjectFacts.Add(new(L["Duty.Window"], new DutyIndentRow(i).Window));
+                if (!string.IsNullOrWhiteSpace(indent.Remarks))
+                {
+                    SubjectFacts.Add(new(L["Workflow.Field.Remarks"], indent.Remarks));
+                }
+
+                foreach (var l in indent.Lines.OrderBy(l => l.LineNo))
+                {
+                    SubjectLines.Add(new LineRow(l.LineNo, l.ItemName, l.PersonnelNumber, l.RequestedQuantity, l.PersonName, l.ActivityDescription));
+                }
+            }
+
+            if (r.ActionCode == "DMD.PERMANENT_ISSUE" && r.SubjectType == "dmd_demand")
+            {
+                try
+                {
+                    var pi = await Api.PermanentIssueAsync(r.SubjectId, CancellationToken.None);
+                    SubjectFacts.Add(new(L["Hav.Field.Soldier"], $"{pi.Item.PersonName} ({pi.Item.PersonnelNumber})"));
+                    SubjectFacts.Add(new(L["Column.Item"], pi.Item.ItemName));
+                    SubjectFacts.Add(new(L["Demand.Field.Purpose"], pi.Purpose));
+                    SubjectFacts.Add(new(L["Hav.Field.Basis"], pi.EntitlementBasis));
+                    SubjectFacts.Add(new(L["Hav.Entitlement"], L["Entitlement." + pi.Entitlement.StatusCode]));
+                    SubjectFacts.Add(new(L["Demand.Section.PermanentIssue"], L.Format("Hav.HeldOfType", pi.HeldOfSameType)
+                        + (pi.Item.IdenticalItemHeld ? " — " + L["Issue.Flag.Duplicate"] : string.Empty)));
+                    if (pi.RequiredBy is { } due)
+                    {
+                        SubjectFacts.Add(new(L["Hav.Field.RequiredBy"], due.ToString("dd MMM yyyy", L.Culture)));
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(pi.Remarks))
+                    {
+                        SubjectFacts.Add(new(L["Workflow.Field.Remarks"], pi.Remarks));
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(pi.Item.LastReason))
+                    {
+                        SubjectFacts.Add(new(L["Hav.Col.Reason"], pi.Item.LastReason));
+                    }
+                }
+                catch (ApiException)
+                {
+                    // The approver may not be allowed to read the demand detail: the generic facts above remain.
+                }
+            }
+
             if (r.SubjectType == "trx_document")
             {
                 var detail = await Api.DocumentAsync(r.SubjectId, CancellationToken.None);

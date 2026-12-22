@@ -1198,6 +1198,7 @@
   "Access.HandoverWitness": "स्थायी निर्गम हस्तांतरण का साक्षी बनना",
   "Access.RosterManage": "अवकाश और प्रत्यायोजित रोस्टर बनाए रखना",
   "Access.AmmunitionAccount": "गोला-बारूद का लेखा रखना",
+  "Action.DMD.DUTY_INDENT": "दैनिक ड्यूटी इंडेंट (ड्यूटी, परेड या प्रशिक्षण के लिए सामान)",
   "Action.DMD.PERMANENT_ISSUE": "वस्तु का स्थायी निर्गम",
   "Approvals.Approve.ConsequenceW1": "स्वीकृति से यह स्थायी निर्गम अगले चरण पर जाता है। इससे वस्तु जारी नहीं होती और स्टॉक नहीं बदलता।",
   "Roster.Col.Delegate": "प्रत्यायोजित",
