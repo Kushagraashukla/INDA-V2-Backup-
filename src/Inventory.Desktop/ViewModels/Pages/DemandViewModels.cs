@@ -8,7 +8,7 @@ using Inventory.Desktop.ViewModels.Infrastructure;
 
 namespace Inventory.Desktop.ViewModels.Pages;
 
-public sealed record DemandRow(DemandListItem Demand, string Unit, string Maker)
+public sealed record DemandRow(DemandListItem Demand, string Unit, string Maker, string? IssueStage = null)
 {
     public string Created => Demand.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HHmm' Hrs'", Localization.Loc.Instance.Culture);
 }
@@ -137,10 +137,24 @@ public sealed partial class DemandsViewModel(PageContext context) : DemandEditin
     protected override async Task<bool> LoadAsync(CancellationToken ct)
     {
         var page = await Api.DemandsAsync(UnitId, StatusFilter is null or "ALL" ? null : StatusFilter, ct);
+        // A permanent-issue demand also has a W1 stage (e.g. PENDING-RETURN); the plain demand status only says Received.
+        var stages = new Dictionary<Guid, string>();
+        try
+        {
+            foreach (var issue in await Api.PermanentIssuesAsync(UnitId, ct))
+            {
+                stages[issue.DemandId] = L["IssueStage." + issue.StageCode];
+            }
+        }
+        catch (ApiException)
+        {
+            // This user may not read permanent issues (403): the list then shows the plain status only.
+        }
+
         Demands.Clear();
         foreach (var d in page.Items)
         {
-            Demands.Add(new DemandRow(d, Reference.UnitName(d.UnitId), Reference.UserLabel(d.MakerUserId, d.MakerName)));
+            Demands.Add(new DemandRow(d, Reference.UnitName(d.UnitId), Reference.UserLabel(d.MakerUserId, d.MakerName), stages.GetValueOrDefault(d.Id)));
         }
 
         return Demands.Count > 0 || CanRaise;
@@ -265,9 +279,52 @@ public sealed partial class DemandViewModel(PageContext context) : DemandEditing
         return base.OnNavigatedToAsync(parameter, ct);
     }
 
+    /// <summary>Soldier, item, entitlement and what the soldier already holds, when this demand is a permanent issue (W1); empty for an ordinary unit demand.</summary>
+    [ObservableProperty]
+    public partial string? PermanentIssueText { get; set; }
+
+    /// <summary>True for a permanent-issue (W1) demand: it follows its own chain, so the ordinary demand guidance and stages are replaced by its own steps and timeline.</summary>
+    [ObservableProperty]
+    public partial bool IsPermanentIssue { get; set; }
+
+    public ObservableCollection<IssueStageRow> IssueStages { get; } = [];
+
+    public ObservableCollection<IssueEventRow> IssueEvents { get; } = [];
+
+    private async Task LoadPermanentIssueAsync(CancellationToken ct)
+    {
+        PermanentIssueText = null;
+        IsPermanentIssue = false;
+        IssueStages.Clear();
+        IssueEvents.Clear();
+        try
+        {
+            var pi = await Api.PermanentIssueAsync(_id, ct);
+            IsPermanentIssue = true;
+            foreach (var stage in pi.Stages)
+            {
+                IssueStages.Add(new IssueStageRow(stage));
+            }
+
+            foreach (var e in pi.Events.OrderBy(e => e.OccurredAt))
+            {
+                IssueEvents.Add(new IssueEventRow(e));
+            }
+
+            PermanentIssueText = IssueDetailText.Summarise(pi)
+                + Environment.NewLine + L.Format("Hav.HeldOfType", pi.HeldOfSameType)
+                + (pi.Item.IdenticalItemHeld ? Environment.NewLine + L["Issue.Flag.Duplicate"] : string.Empty);
+        }
+        catch (ApiException)
+        {
+            // Not a permanent issue (404), or this user may not read it (403): the ordinary demand page stays as it is.
+        }
+    }
+
     protected override async Task<bool> LoadAsync(CancellationToken ct)
     {
         Detail = await Api.DemandAsync(_id, ct);
+        await LoadPermanentIssueAsync(ct);
         Guide = new GuidanceView(await Api.GuidanceAsync("dmd_demand", _id, ct));
         Stages.Clear();
         foreach (var stage in Detail.Stages)

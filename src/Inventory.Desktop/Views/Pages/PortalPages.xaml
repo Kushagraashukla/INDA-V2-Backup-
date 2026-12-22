@@ -159,6 +159,7 @@
               <DataGridTextColumn Header="{l:T Demand.Column.Unit}" Binding="{Binding Unit}" Width="*" />
               <DataGridTextColumn Header="{l:T Demand.RaisedBy}" Binding="{Binding Maker}" Width="*" />
               <DataGridTextColumn Header="{l:T Column.When}" Binding="{Binding Created}" Width="140" />
+              <DataGridTextColumn Header="{l:T Demand.Column.IssueStage}" Binding="{Binding IssueStage}" Width="170" />
               <DataGridTemplateColumn Header="{l:T Column.Status}" Width="170">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
@@ -220,7 +221,13 @@
             </DockPanel>
           </Border>
 
-          <ContentControl Content="{Binding Guide}" Margin="0,0,0,16" Focusable="False" />
+          <Border Style="{StaticResource Panel}" Margin="0,0,0,16" Visibility="{Binding PermanentIssueText, Converter={StaticResource NullToVisible}}">
+            <StackPanel>
+              <TextBlock Text="{l:T Demand.Section.PermanentIssue}" Style="{StaticResource Text.Overline}" Margin="0,0,0,6" />
+              <TextBlock Text="{Binding PermanentIssueText}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+          <ContentControl Content="{Binding Guide}" Margin="0,0,0,16" Focusable="False" Visibility="{Binding IsPermanentIssue, Converter={StaticResource BoolToCollapsed}}" />
 
           <Border Margin="0,0,0,16" Padding="14,10" CornerRadius="4" BorderThickness="1" Background="{DynamicResource Brush.WarningTint}" BorderBrush="{DynamicResource Brush.WarningBorder}"
                   Visibility="{Binding SimulatedText, Converter={StaticResource NullToVisible}}">
@@ -255,7 +262,40 @@
             </StackPanel>
           </Border>
 
-          <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,16">
+          <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,16" Visibility="{Binding IsPermanentIssue, Converter={StaticResource BoolToVisible}}">
+            <StackPanel>
+              <TextBlock Text="{l:T Demand.Section.IssueApprovals}" Style="{StaticResource Text.Subtitle}" Margin="20,14,20,10" />
+              <DataGrid ItemsSource="{Binding IssueStages}" AutomationProperties.Name="{l:T Demand.Section.IssueApprovals}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="{l:T Hav.Col.Step}" Binding="{Binding Stage.StepNo}" Width="60" />
+                  <DataGridTextColumn Header="{l:T Hav.Col.Action}" Binding="{Binding Action}" Width="*" />
+                  <DataGridTextColumn Header="{l:T Hav.Col.Role}" Binding="{Binding Stage.RequiredRoleCode}" Width="*" />
+                  <DataGridTextColumn Header="{l:T Column.Status}" Binding="{Binding Decision}" Width="*" />
+                  <DataGridTextColumn Header="{l:T Hav.Col.By}" Binding="{Binding By}" Width="*" />
+                  <DataGridTextColumn Header="{l:T Column.When}" Binding="{Binding When}" Width="150" />
+                  <DataGridTextColumn Header="{l:T Hav.Col.Reason}" Binding="{Binding Stage.Remarks}" Width="2*" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,16" Visibility="{Binding IsPermanentIssue, Converter={StaticResource BoolToVisible}}">
+            <StackPanel>
+              <TextBlock Text="{l:T Demand.Section.IssueTimeline}" Style="{StaticResource Text.Subtitle}" Margin="20,14,20,2" />
+              <TextBlock Text="{l:T Demand.Section.IssueTimeline.Hint}" Style="{StaticResource Text.Caption}" Margin="20,0,20,10" />
+              <DataGrid ItemsSource="{Binding IssueEvents}" AutomationProperties.Name="{l:T Demand.Section.IssueTimeline}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="{l:T Column.When}" Binding="{Binding When}" Width="150" />
+                  <DataGridTextColumn Header="{l:T Demand.Column.Event}" Binding="{Binding What}" Width="*" />
+                  <DataGridTextColumn Header="{l:T Hav.Col.By}" Binding="{Binding By}" Width="*" />
+                  <DataGridTextColumn Header="{l:T Column.Status}" Binding="{Binding Stage}" Width="*" />
+                  <DataGridTextColumn Header="{l:T Hav.Col.Reason}" Binding="{Binding Event.Remarks}" Width="2*" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,16" Visibility="{Binding IsPermanentIssue, Converter={StaticResource BoolToCollapsed}}">
             <StackPanel>
               <TextBlock Text="{l:T Demand.Section.Stages}" Style="{StaticResource Text.Subtitle}" Margin="20,14,20,2" />
               <TextBlock Text="{l:T Demand.Section.Stages.Hint}" Style="{StaticResource Text.Caption}" Margin="20,0,20,10" />

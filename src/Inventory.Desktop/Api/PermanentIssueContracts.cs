@@ -1,6 +1,8 @@
 namespace Inventory.Desktop.Api;
 
 // W1 permanent issue, HAV portal, issue desk and Ammunition Custodian portal (mirror of the API's JSON).
+public sealed record UpdatePermanentIssue(string Purpose, string EntitlementBasis, DateOnly? RequiredBy = null, string? Remarks = null);
+
 public sealed record CreatePermanentIssue(Guid UnitId, Guid PersonId, Guid ItemTypeId, string Purpose, string EntitlementBasis, DateOnly? RequiredBy = null, string? Remarks = null);
 
 public sealed record PermanentIssueCreated(Guid DemandId, Guid PermanentIssueId, string DemandNumber, bool IdenticalItemHeld);

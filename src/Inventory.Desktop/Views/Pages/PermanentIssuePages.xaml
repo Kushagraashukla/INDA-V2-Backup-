@@ -49,6 +49,9 @@
               <c:FormField Label="{l:T Hav.Field.Basis}" IsRequired="True" Margin="0,0,0,12">
                 <TextBox Text="{Binding EntitlementBasis, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Hav.Field.Basis}" />
               </c:FormField>
+              <c:FormField Label="{l:T Hav.Field.RequiredBy}" Margin="0,0,0,12">
+                <DatePicker SelectedDate="{Binding RequiredBy}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="{l:T Hav.Field.RequiredBy}" />
+              </c:FormField>
               <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,8" />
               <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Content="{l:T Hav.Raise}" Command="{Binding RaiseCommand}" />
             </StackPanel>
@@ -76,6 +79,17 @@
           </StackPanel>
           <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
             <TextBlock Text="{Binding DetailSummary}" TextWrapping="Wrap" AutomationProperties.Name="{l:T Hav.Section.Detail}" />
+          </Border>
+          <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding CanSubmitSelected, Converter={StaticResource BoolToVisible}}">
+            <StackPanel>
+              <TextBlock Text="{l:T Hav.Correct.Hint}" TextWrapping="Wrap" Margin="0,0,0,8" />
+              <c:FormField Label="{l:T Demand.Field.Purpose}" IsRequired="True" Margin="0,0,0,8">
+                <TextBox Text="{Binding CorrectPurpose, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Demand.Field.Purpose}" />
+              </c:FormField>
+              <c:FormField Label="{l:T Hav.Field.Basis}" IsRequired="True">
+                <TextBox Text="{Binding CorrectBasis, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Hav.Field.Basis}" />
+              </c:FormField>
+            </StackPanel>
           </Border>
           <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
             <Button Style="{StaticResource Button.Primary}" Content="{l:T Hav.Witness}" Command="{Binding WitnessCommand}" Visibility="{Binding CanWitness, Converter={StaticResource BoolToVisible}}" Margin="0,0,8,0" />
