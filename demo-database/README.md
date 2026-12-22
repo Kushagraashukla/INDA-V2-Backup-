@@ -9,3 +9,4 @@ Contains the W1 (permanent issue) and W2 (daily duty) test runs. All the test ac
 (demo only): `admin`, `w1.hav`, `w1.coyjco`, `w1.cdr`, `w1.kjco`, `w1.qm`, `w1.sm`, `w1.2ic`, `w1.co`, `w1.knco`,
 `w1.armourer`, `w1.approver`, `w1.adjt`, `w1.dual`, `w1.delegate`, `w1.bhav`.
 Free for a new duty test: binocular `BN-7X50-507`. Step-by-step guides: see the W1 and W2 walkthrough pages.
+This snapshot was taken before the W4 repair migrations (up to 20261211083058); the API applies the newer migrations to your copy automatically on start.
