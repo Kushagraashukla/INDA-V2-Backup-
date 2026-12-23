@@ -212,10 +212,24 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
     private async Task SearchSoldiersAsync(CancellationToken ct)
     {
         var soldiers = await Api.PermanentIssueSoldiersAsync(UnitId, Search, ct);
+        // A new search must not silently drop the soldier already chosen: keep the choice, show it in the list.
+        var chosen = SelectedSoldier;
         Soldiers.Clear();
         foreach (var s in soldiers)
         {
             Soldiers.Add(s);
+        }
+
+        if (chosen is not null)
+        {
+            var same = Soldiers.FirstOrDefault(s => s.PersonId == chosen.PersonId);
+            if (same is null)
+            {
+                Soldiers.Insert(0, chosen);
+                same = chosen;
+            }
+
+            SelectedSoldier = same;
         }
     }
 

@@ -14,6 +14,11 @@ public sealed record ApprovalRow(ApprovalRequestListItem Request, string Action,
     public string Status => Request.StatusCode;
 
     public DateTime SubmittedAt => Request.SubmittedAt;
+
+    /// <summary>For a duty issue document: which indent, soldier and item it is for (so the approver knows what they are approving).</summary>
+    public string? Summary { get; set; }
+
+    public bool HasSummary => !string.IsNullOrEmpty(Summary);
 }
 
 public enum ApprovalTab
@@ -55,6 +60,10 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
     [ObservableProperty]
     public partial bool IsLoadingDetail { get; set; }
 
+    /// <summary>True when the selected request names items (a document, or a duty indent): the items table is shown.</summary>
+    [ObservableProperty]
+    public partial bool HasSubjectLines { get; set; }
+
     /// <summary>Why the user may not decide (own request, not an eligible approver, already decided); null when they may.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanDecide))]
@@ -82,19 +91,52 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
 
     public bool CanDecide => Selected is not null && EligibilityKnown && DecisionBlockedReason is null;
 
+    /// <summary>The record the user opened from a task (its subject id); selected once the list loads.</summary>
+    private Guid? _focusSubjectId;
+
+    public override Task OnNavigatedToAsync(object? parameter, CancellationToken ct)
+    {
+        _focusSubjectId = parameter as Guid?;
+        Tab = ApprovalTab.Waiting;
+        return base.OnNavigatedToAsync(parameter, ct);
+    }
+
     protected override async Task<bool> LoadAsync(CancellationToken ct)
     {
         var rows = new List<ApprovalRow>();
         var statuses = Tab == ApprovalTab.Waiting ? new[] { "PENDING" } : ["APPROVED", "REJECTED"];
+        // Stock documents (issue, return, receipt) are approved at the battalion, company work in the company:
+        // look at the working unit and at the top unit above it (which includes every sub-unit), so nothing waits unseen.
+        var top = Session.CurrentUnit;
+        while (top?.ParentUnitId is { } parent && Session.Units.FirstOrDefault(u => u.Id == parent) is { } up)
+        {
+            top = up;
+        }
+
+        var scopes = new[] { UnitId, top?.Id ?? UnitId }.Distinct().ToList();
         foreach (var status in statuses)
         {
-            var page = await Api.ApprovalsAsync(new ListQuery(Take: 200, Sort: "submittedAt", Desc: Tab == ApprovalTab.Decided, UnitId: UnitId, Status: status), ct);
-            rows.AddRange(page.Items.Select(r => new ApprovalRow(r, ActionText(r.ActionCode), Reference.UserLabel(r.MakerUserId, r.MakerName), r.MakerUserId == Session.UserId)));
+            var seen = new HashSet<Guid>();
+            foreach (var scope in scopes)
+            {
+                try
+                {
+                    var page = await Api.ApprovalsAsync(new ListQuery(Take: 200, Sort: "submittedAt", Desc: Tab == ApprovalTab.Decided, UnitId: scope, Status: status), ct);
+                    rows.AddRange(page.Items.Where(r => seen.Add(r.Id)).Select(r => new ApprovalRow(r, ActionText(r.ActionCode), Reference.UserLabel(r.MakerUserId, r.MakerName), r.MakerUserId == Session.UserId)));
+                }
+                catch (ApiException) when (scope != UnitId)
+                {
+                    // The wider view is a convenience; the working unit's own list is always shown.
+                }
+            }
+
             if (status == "PENDING")
             {
-                WaitingCount = page.Total;
+                WaitingCount = seen.Count;
             }
         }
+
+        await AddDutySummariesAsync(rows, ct);
 
         Requests.Clear();
         var ordered = Tab == ApprovalTab.Waiting
@@ -105,8 +147,64 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
             Requests.Add(row);
         }
 
-        Selected = Requests.FirstOrDefault(r => !r.IsMine) ?? Requests.FirstOrDefault();
+        var focus = _focusSubjectId;
+        _focusSubjectId = null;
+        Selected = (focus is { } id ? Requests.FirstOrDefault(r => r.Request.SubjectId == id) : null)
+            ?? Requests.FirstOrDefault(r => !r.IsMine) ?? Requests.FirstOrDefault();
         return Requests.Count > 0;
+    }
+
+    private static string DutyLineText(DutyIssueLineView l) =>
+        $"{l.IndentNumber} · {l.PersonName} — {l.ItemName}{(string.IsNullOrEmpty(l.SerialNumber) ? string.Empty : " (" + l.SerialNumber + ")")}";
+
+    private async Task<List<DutyIssueLineView>> DutyLinesAsync(IEnumerable<Guid> scopes, CancellationToken ct)
+    {
+        var all = new List<DutyIssueLineView>();
+        // Duty lines are kept per company, while the document is approved at the battalion: ask every unit at or below the document's unit.
+        var units = Session.Units;
+        bool IsUnder(Guid unit, Guid top)
+        {
+            for (var u = units.FirstOrDefault(x => x.Id == unit); u is not null; u = u.ParentUnitId is { } p ? units.FirstOrDefault(x => x.Id == p) : null)
+            {
+                if (u.Id == top)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        var expanded = scopes.SelectMany(s => units.Where(u => IsUnder(u.Id, s)).Select(u => u.Id).Append(s)).Distinct().ToList();
+        foreach (var scope in expanded)
+        {
+            try
+            {
+                all.AddRange(await Api.DutyIssueLinesAsync(scope, "PREPARED,VERIFIED,ISSUED,HANDED_OVER,RETURN_PREPARED,RETURNED", ct));
+            }
+            catch (ApiException)
+            {
+                // Only a convenience for the approver; the approval itself is still shown.
+            }
+        }
+
+        return all;
+    }
+
+    private async Task AddDutySummariesAsync(List<ApprovalRow> rows, CancellationToken ct)
+    {
+        var duty = rows.Where(r => r.Request.ActionCode == "TRX.DUTY_OUT").ToList();
+        if (duty.Count == 0)
+        {
+            return;
+        }
+
+        var lines = await DutyLinesAsync(duty.Select(r => r.Request.ScopeUnitId), ct);
+        foreach (var row in duty)
+        {
+            var mine = lines.Where(l => l.IssueDocumentId == row.Request.SubjectId).DistinctBy(l => l.Id).Select(DutyLineText).ToList();
+            row.Summary = mine.Count == 0 ? null : mine.Count == 1 ? mine[0] : $"{mine[0]} (+{mine.Count - 1})";
+        }
     }
 
     private string ActionText(string actionCode)
@@ -124,6 +222,7 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
     private async Task LoadDetailAsync(ApprovalRow? row)
     {
         SubjectLines.Clear();
+        HasSubjectLines = false;
         SubjectFacts.Clear();
         Steps.Clear();
         SubjectDocumentId = null;
@@ -237,6 +336,24 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
                     SubjectFacts.Add(new(L["Workflow.Field.Remarks"], detail.Remarks));
                 }
 
+                if (r.ActionCode == "TRX.DUTY_OUT")
+                {
+                    var dutyLines = (await DutyLinesAsync([r.ScopeUnitId], CancellationToken.None)).Where(l => l.IssueDocumentId == r.SubjectId).DistinctBy(l => l.Id).ToList();
+                    if (dutyLines.Count > 0)
+                    {
+                        SubjectFacts.Insert(2, new(L["DutyIndent.Field.Indent"], string.Join(", ", dutyLines.Select(l => l.IndentNumber).Distinct())));
+                        SubjectFacts.Insert(3, new(L["Hav.Field.Soldier"], string.Join(", ", dutyLines.Select(l => l.PersonName).Distinct())));
+                        var n = 0;
+                        foreach (var l in dutyLines)
+                        {
+                            SubjectLines.Add(new LineRow(++n, l.ItemName, l.SerialNumber ?? l.LotNumber ?? "—", l.Quantity, l.PersonName, l.VerifiedByName is { } v ? L.Format("DutyIndent.CounterCheckedBy", v) : null));
+                        }
+
+                        HasSubjectLines = true;
+                        goto linesDone;
+                    }
+                }
+
                 foreach (var l in detail.Lines.OrderBy(l => l.LineNo))
                 {
                     var assigned = l.PersonId is { } p ? Reference.PersonName(p) : "—";
@@ -245,6 +362,8 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
                 }
             }
 
+            linesDone:
+            HasSubjectLines = SubjectLines.Count > 0;
             foreach (var step in (await Api.ApprovalRequestAsync(r.Id, CancellationToken.None)).Steps)
             {
                 Steps.Add(step);

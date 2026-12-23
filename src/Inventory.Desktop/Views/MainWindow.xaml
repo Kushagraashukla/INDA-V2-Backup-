@@ -303,7 +303,7 @@
       <Border Grid.Column="1" Background="{DynamicResource Brush.TopBar}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
         <DockPanel LastChildFill="False">
           <!-- Working unit: always visible, one click to change -->
-          <Button DockPanel.Dock="Left" Style="{StaticResource BarButton}" Margin="16,0,0,0" Command="{Binding OpenUnitPickerCommand}"
+          <Button x:Name="UnitButton" DockPanel.Dock="Left" Style="{StaticResource BarButton}" Margin="16,0,0,0" Command="{Binding OpenUnitPickerCommand}"
                   ToolTip="{l:T Shell.Unit.Tooltip}" AutomationProperties.Name="{l:T Shell.Unit.Label}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" Foreground="{DynamicResource Brush.BrassText}" Margin="0,0,10,0" />
@@ -356,8 +356,8 @@
       </Border>
 
       <!-- Unit picker -->
-      <Popup IsOpen="{Binding IsUnitPickerOpen}" StaysOpen="False" Placement="Bottom" PlacementTarget="{Binding ElementName=Frame}"
-             HorizontalOffset="280" VerticalOffset="52" AllowsTransparency="True" PopupAnimation="None">
+      <Popup IsOpen="{Binding IsUnitPickerOpen}" StaysOpen="False" Placement="Bottom" PlacementTarget="{Binding ElementName=UnitButton}"
+             HorizontalOffset="0" VerticalOffset="0" AllowsTransparency="True" PopupAnimation="None">
         <Border Width="460" MaxHeight="520" Margin="0,0,14,14" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.BorderStrong}"
                 BorderThickness="1" CornerRadius="6" Effect="{StaticResource Elevation.Popup}">
           <DockPanel>

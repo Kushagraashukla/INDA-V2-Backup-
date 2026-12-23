@@ -29,7 +29,9 @@
             <StackPanel>
               <TextBlock Text="{l:T Hav.Section.Raise}" Style="{StaticResource Text.Overline}" Margin="0,0,0,12" />
               <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBox Width="260" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{l:T Hav.Field.Search}" AutomationProperties.Name="{l:T Hav.Field.Search}" Margin="0,0,8,0" />
+                <TextBox Width="260" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{l:T Hav.Field.Search}" AutomationProperties.Name="{l:T Hav.Field.Search}" Margin="0,0,8,0">
+                  <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchSoldiersCommand}" /></TextBox.InputBindings>
+                </TextBox>
                 <Button Style="{StaticResource Button.Secondary}" Content="{l:T Common.Search}" Command="{Binding SearchSoldiersCommand}" />
               </StackPanel>
               <DataGrid ItemsSource="{Binding Soldiers}" SelectedItem="{Binding SelectedSoldier}" MaxHeight="200" Margin="0,0,0,12" AutomationProperties.Name="{l:T Hav.Field.Soldier}">
@@ -52,7 +54,7 @@
               <c:FormField Label="{l:T Hav.Field.RequiredBy}" Margin="0,0,0,12">
                 <DatePicker SelectedDate="{Binding RequiredBy}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="{l:T Hav.Field.RequiredBy}" />
               </c:FormField>
-              <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,8" />
+              <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,8" />
               <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Content="{l:T Hav.Raise}" Command="{Binding RaiseCommand}" />
             </StackPanel>
           </Border>
@@ -255,7 +257,7 @@
               <c:FormField Label="{l:T Workflow.Field.Remarks}" Margin="0,0,0,12">
                 <TextBox Text="{Binding Remarks, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Workflow.Field.Remarks}" />
               </c:FormField>
-              <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,8" />
+              <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,8" />
               <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Content="{l:T Roster.Add}" Command="{Binding AddCommand}" />
             </StackPanel>
           </Border>

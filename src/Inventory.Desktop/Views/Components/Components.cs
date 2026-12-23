@@ -11,7 +11,8 @@ namespace Inventory.Desktop.Views.Components;
 /// </summary>
 public sealed class MessageBar : Control
 {
-    public static readonly DependencyProperty MessageProperty = DependencyProperty.Register(nameof(Message), typeof(UserMessage), typeof(MessageBar));
+    public static readonly DependencyProperty MessageProperty = DependencyProperty.Register(nameof(Message), typeof(UserMessage), typeof(MessageBar),
+        new PropertyMetadata(null, (d, e) => { if (e.NewValue is not null && d is FrameworkElement fe) { UiBehaviors.Reveal(fe); } }));
     public static readonly DependencyProperty DismissCommandProperty = DependencyProperty.Register(nameof(DismissCommand), typeof(ICommand), typeof(MessageBar));
 
     static MessageBar() => DefaultStyleKeyProperty.OverrideMetadata(typeof(MessageBar), new FrameworkPropertyMetadata(typeof(MessageBar)));
@@ -145,7 +146,8 @@ public sealed class FormField : ContentControl
 {
     public static readonly DependencyProperty LabelProperty = DependencyProperty.Register(nameof(Label), typeof(string), typeof(FormField));
     public static readonly DependencyProperty HintProperty = DependencyProperty.Register(nameof(Hint), typeof(string), typeof(FormField));
-    public static readonly DependencyProperty ErrorProperty = DependencyProperty.Register(nameof(Error), typeof(string), typeof(FormField));
+    public static readonly DependencyProperty ErrorProperty = DependencyProperty.Register(nameof(Error), typeof(string), typeof(FormField),
+        new PropertyMetadata(null, (d, e) => { if (e.NewValue is string { Length: > 0 } && d is FrameworkElement fe) { UiBehaviors.Reveal(fe); } }));
     public static readonly DependencyProperty IsRequiredProperty = DependencyProperty.Register(nameof(IsRequired), typeof(bool), typeof(FormField));
 
     static FormField()

@@ -33,7 +33,7 @@
         <Border Style="{StaticResource Panel.Flush}">
           <c:StatePanel State="{Binding State}" Error="{Binding LoadError}" RetryCommand="{Binding RefreshCommand}"
                         EmptyTitle="{l:T Approvals.Empty.Title}" EmptyText="{l:T Approvals.Empty.Text}" EmptyGlyph="&#xE8FB;">
-            <ListBox Style="{StaticResource List.Plain}" ItemsSource="{Binding Requests}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{l:T Nav.Approvals}">
+            <ListBox c:ScrollToSelected.Enabled="True" Style="{StaticResource List.Plain}" ItemsSource="{Binding Requests}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{l:T Nav.Approvals}">
               <ListBox.ItemTemplate>
                 <DataTemplate DataType="{x:Type p:ApprovalRow}">
                   <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="17,12,20,12">
@@ -43,6 +43,8 @@
                         <TextBlock Text="{Binding Action}" FontWeight="SemiBold" />
                       </DockPanel>
                       <TextBlock Text="{Binding Reference}" Style="{StaticResource Text.Reference}" Margin="0,4,0,2" />
+                      <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,2"
+                                 Visibility="{Binding HasSummary, Converter={StaticResource BoolToVisible}}" />
                       <TextBlock Style="{StaticResource Text.Caption}">
                         <Run Text="{Binding Requester, Mode=OneWay}" /> · <Run Text="{Binding SubmittedAt, Mode=OneWay, Converter={StaticResource LocalTime}}" />
                       </TextBlock>
@@ -120,9 +122,9 @@
                         Visibility="{Binding SubjectDemandId, Converter={StaticResource NullToVisible}}" />
                 <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Content="{l:T Soldier.Open}" Command="{Binding OpenSubjectCommand}" Margin="0,4,0,8"
                         Visibility="{Binding SubjectPersonId, Converter={StaticResource NullToVisible}}" />
-                <StackPanel Visibility="{Binding SubjectDocumentId, Converter={StaticResource NullToVisible}}">
+                <StackPanel Visibility="{Binding HasSubjectLines, Converter={StaticResource BoolToVisible}}">
                   <DockPanel Margin="0,8,0,8">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Subtle}" Content="{l:T Approvals.OpenRecord}" Command="{Binding OpenSubjectCommand}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Subtle}" Content="{l:T Approvals.OpenRecord}" Command="{Binding OpenSubjectCommand}" Visibility="{Binding SubjectDocumentId, Converter={StaticResource NullToVisible}}" />
                     <TextBlock Text="{l:T Approvals.Items}" Style="{StaticResource Text.Subtitle}" VerticalAlignment="Center" />
                   </DockPanel>
                   <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="4">
@@ -132,6 +134,7 @@
                         <DataGridTextColumn Header="{l:T Column.Item}" Binding="{Binding Item}" Width="2*" />
                         <DataGridTextColumn Header="{l:T Column.Quantity}" Binding="{Binding Quantity, Converter={StaticResource Quantity}}" Width="80" />
                         <DataGridTextColumn Header="{l:T Facet.Assigned}" Binding="{Binding AssignedTo}" Width="*" />
+                        <DataGridTextColumn Header="{l:T Workflow.Field.Remarks}" Binding="{Binding Remarks}" Width="*" />
                       </DataGrid.Columns>
                     </DataGrid>
                   </Border>

@@ -30,6 +30,7 @@ public sealed partial class App : Application
         System.Globalization.CultureInfo.CurrentCulture = culture;
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(culture.IetfLanguageTag)));
 
+        Views.Components.UiBehaviors.Register();
         _host = CreateHost(e.Args);
         _host.Start();
         DispatcherUnhandledException += OnUnhandledException;

@@ -16,7 +16,7 @@ public sealed record DutyOption(string Code, string Label)
     public static DutyOption Of(string prefix, string code) => new(code, Loc.Instance[prefix + code]);
 }
 
-public sealed record DutyIndentRow(DutyIndentListItem Item)
+public sealed record DutyIndentRow(DutyIndentListItem Item, string? NextStep = null)
 {
     public string Status => Loc.Instance["DutyIndent." + Item.StatusCode];
 
@@ -30,13 +30,29 @@ public sealed record DutyIndentRow(DutyIndentListItem Item)
     public string Progress => $"{Item.IssuedLines}/{Item.LineCount}";
 }
 
-public sealed record DutyIndentLineRow(DutyIndentLineView Line)
+/// <summary>
+/// One indent line. <paramref name="InFlight"/> is the quantity already prepared by the Kote NCO but not yet issued (waiting for the Kote JCO's
+/// counter-check, or for the second-person approval when <paramref name="AwaitingApproval"/>); it is not offered again for preparation.
+/// </summary>
+public sealed record DutyIndentLineRow(DutyIndentLineView Line, int InFlight = 0, bool AwaitingApproval = false)
 {
-    public string Status => Loc.Instance["DutyIndentLine." + Line.StatusCode];
+    public string Status => InFlight > 0
+        ? Loc.Instance.Format(AwaitingApproval ? "DutyDesk.Line.Verified" : "DutyDesk.Line.Prepared", InFlight)
+        : Loc.Instance["DutyIndentLine." + Line.StatusCode];
 
-    public int Remaining => Math.Max(0, (Line.ApprovedQuantity ?? Line.RequestedQuantity) - Line.IssuedQuantity);
+    public int Remaining => Line.StatusCode == "OPEN" ? Math.Max(0, (Line.ApprovedQuantity ?? Line.RequestedQuantity) - Line.IssuedQuantity - InFlight) : 0;
 
-    public string Quantities => $"{Line.IssuedQuantity}/{Line.ApprovedQuantity ?? Line.RequestedQuantity}";
+    public bool HasInFlight => InFlight > 0;
+
+    public string Quantities => $"{Line.IssuedQuantity}/{Line.ApprovedQuantity ?? Line.RequestedQuantity}" + (InFlight > 0 ? $" (+{InFlight})" : string.Empty);
+}
+
+/// <summary>One row of the Havildar's indent view: an indent line with the state of its latest issue line, in one plain sentence.</summary>
+public sealed record DutyProgressRow(DutyIndentLineView Line, DutyIssueRow? Issue, string IndentStatusCode)
+{
+    public string Where => Issue?.Next ?? Loc.Instance["DutyIndentNext." + IndentStatusCode];
+
+    public bool IsDone => Issue?.Line.StatusCode == "RETURNED" || Issue is { Line.StatusCode: "ISSUED" or "HANDED_OVER", Line.AcknowledgedAt: not null };
 }
 
 public sealed record DutyIssueRow(DutyIssueLineView Line)
@@ -46,6 +62,18 @@ public sealed record DutyIssueRow(DutyIssueLineView Line)
     public string Serial => Line.SerialNumber ?? (Line.LotNumber is { } lot ? $"{Loc.Instance["Duty.Lot"]} {lot}" : "—");
 
     public string Quantity => Line.SerialNumber is not null ? "1" : $"{Line.ReturnedQuantity}/{Line.Quantity}";
+
+    /// <summary>The Havildar can record the soldier's receipt only while the item is out and the receipt is not yet recorded.</summary>
+    public bool CanAcknowledge => Line.StatusCode is "ISSUED" or "HANDED_OVER" && Line.AcknowledgedAt is null;
+
+    /// <summary>One plain sentence: where this item stands and who has to act next.</summary>
+    public string Next => Line.StatusCode switch
+    {
+        "ISSUED" or "HANDED_OVER" => Line.AcknowledgedAt is { } at
+            ? Loc.Instance.Format("DutyNext.Received", at.ToLocalTime().ToString("dd MMM, HHmm", Loc.Instance.Culture))
+            : Loc.Instance["DutyNext.ISSUED"],
+        var code => Loc.Instance["DutyNext." + code],
+    };
 
     public string Acknowledged => Line.AcknowledgedAt is { } at ? $"{Line.AcknowledgedPersonName} · {at.ToLocalTime():dd MMM, HHmm}" : Loc.Instance["Duty.NotAcknowledged"];
 
@@ -192,8 +220,49 @@ public sealed partial class DutyIndentPortalViewModel(PageContext context) : Pag
     [NotifyPropertyChangedFor(nameof(HasSelection), nameof(CanSendAgain), nameof(CanCancel))]
     public partial DutyIndentRow? Selected { get; set; }
 
+    /// <summary>Everything about the selected indent in one table: each line with where it stands and who acts next.</summary>
+    public ObservableCollection<DutyProgressRow> Progress { get; } = [];
+
     [ObservableProperty]
+    public partial DutyProgressRow? SelectedProgress { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAcknowledgeSelected), nameof(HasSelectedLineNote), nameof(ShowRemarks))]
     public partial DutyIssueRow? SelectedIssueLine { get; set; }
+
+    /// <summary>The receipt button exists only while the selected item is out on duty and its receipt is not recorded yet.</summary>
+    public bool CanAcknowledgeSelected => CanRaise && SelectedIssueLine is { CanAcknowledge: true };
+
+    public bool HasSelectedLineNote => SelectedProgress is not null && !CanAcknowledgeSelected;
+
+    public string? SelectedLineNote => SelectedProgress?.Where;
+
+    public string? AcknowledgeQuestion => SelectedIssueLine is { } l
+        ? L.Format("DutyIndent.ReceiptQuestion", l.Line.PersonName, l.Line.ItemName) : null;
+
+    /// <summary>False: "My indents" (follow and record receipts). True: "New indent" (the raise form). The two never share a screen.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowList))]
+    public partial bool ShowRaise { get; set; }
+
+    public bool ShowList => !ShowRaise;
+
+    public bool ShowRemarks => CanAcknowledgeSelected || CanCancel;
+
+    [RelayCommand]
+    private void OpenNewIndent() => ShowRaise = true;
+
+    [RelayCommand]
+    private void OpenMyIndents() => ShowRaise = false;
+
+    partial void OnSelectedProgressChanged(DutyProgressRow? value)
+    {
+        SelectedIssueLine = value?.Issue;
+        OnPropertyChanged(nameof(SelectedLineNote));
+        OnPropertyChanged(nameof(HasSelectedLineNote));
+        OnPropertyChanged(nameof(AcknowledgeQuestion));
+        OnPropertyChanged(nameof(ShowRemarks));
+    }
 
     [ObservableProperty]
     public partial string? Problem { get; set; }
@@ -215,7 +284,11 @@ public sealed partial class DutyIndentPortalViewModel(PageContext context) : Pag
 
     partial void OnSelectedActivityChanged(DutyOption? value) => OnPropertyChanged(nameof(IsTraining));
 
-    partial void OnSelectedChanged(DutyIndentRow? value) => _ = LoadDetailAsync(value, CancellationToken.None);
+    partial void OnSelectedChanged(DutyIndentRow? value)
+    {
+        OnPropertyChanged(nameof(ShowRemarks));
+        _ = LoadDetailAsync(value, CancellationToken.None);
+    }
 
     protected override async Task<bool> LoadAsync(CancellationToken ct)
     {
@@ -242,10 +315,24 @@ public sealed partial class DutyIndentPortalViewModel(PageContext context) : Pag
     private async Task SearchSoldiersAsync(CancellationToken ct)
     {
         var soldiers = await Api.DutySoldiersAsync(UnitId, Search, ct);
+        // A new search must not silently drop the soldier already chosen: keep the choice, show it in the list.
+        var chosen = SelectedSoldier;
         Soldiers.Clear();
         foreach (var s in soldiers)
         {
             Soldiers.Add(s);
+        }
+
+        if (chosen is not null)
+        {
+            var same = Soldiers.FirstOrDefault(s => s.PersonId == chosen.PersonId);
+            if (same is null)
+            {
+                Soldiers.Insert(0, chosen);
+                same = chosen;
+            }
+
+            SelectedSoldier = same;
         }
     }
 
@@ -254,6 +341,8 @@ public sealed partial class DutyIndentPortalViewModel(PageContext context) : Pag
         History.Clear();
         Lines.Clear();
         IssueLines.Clear();
+        Progress.Clear();
+        SelectedProgress = null;
         DetailSummary = null;
         if (row is null)
         {
@@ -278,13 +367,22 @@ public sealed partial class DutyIndentPortalViewModel(PageContext context) : Pag
                 IssueLines.Add(new DutyIssueRow(line));
             }
 
+            foreach (var line in detail.Lines.OrderBy(x => x.LineNo))
+            {
+                // The live issue line of this indent line (a rejected or cancelled one only counts when nothing else exists).
+                var mine = IssueLines.Where(i => i.Line.IndentLineId == line.Id).OrderByDescending(i => i.Line.PreparedAt).ToList();
+                var current = mine.FirstOrDefault(i => i.Line.StatusCode is not ("REJECTED" or "CANCELLED")) ?? mine.FirstOrDefault();
+                Progress.Add(new DutyProgressRow(line, current, detail.Item.StatusCode));
+            }
+
+            SelectedProgress = Progress.FirstOrDefault(p => p.Issue is { CanAcknowledge: true }) ?? Progress.FirstOrDefault();
+
             var l = L;
             DetailSummary = string.Join(Environment.NewLine, new[]
             {
                 $"{detail.Item.IndentNumber} — {row.Status} · {row.Activity} · {detail.Item.DutyReference}",
                 $"{l["Duty.Window"]}: {row.Window}",
                 detail.Item.LastReason is { Length: > 0 } reason ? $"{l["Hav.Col.Reason"]}: {reason}" : null,
-                detail.AuthorityReference is { Length: > 0 } auth ? $"{l["Duty.Authority"]}: {auth}" : null,
             }.Where(x => x is not null));
         }
         catch (ApiException ex)
@@ -356,7 +454,9 @@ public sealed partial class DutyIndentPortalViewModel(PageContext context) : Pag
             Draft.Clear();
             DutyReference = Remarks = null;
             OnPropertyChanged(nameof(HasDraft));
+            ShowRaise = false;
             await LoadSafelyAsync(ct);
+            Selected = Items.FirstOrDefault(i => i.Item.Id == saved.IndentId);
         }
     }
 
@@ -472,7 +572,7 @@ public sealed partial class DutyDeskViewModel(PageContext context) : PageViewMod
     public partial DutyIndentRow? SelectedIndent { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLot), nameof(CanPrepare))]
+    [NotifyPropertyChangedFor(nameof(IsLot), nameof(CanPrepare), nameof(ShowLotFields), nameof(HasInFlightLine))]
     public partial DutyIndentLineRow? SelectedLine { get; set; }
 
     [ObservableProperty]
@@ -487,8 +587,37 @@ public sealed partial class DutyDeskViewModel(PageContext context) : PageViewMod
     [ObservableProperty]
     public partial StoreListItem? SelectedStore { get; set; }
 
-    /// <summary>Stores of the working unit, for items that are issued by quantity without a lot.</summary>
-    public IReadOnlyList<StoreListItem> Stores => Reference.Stores;
+    /// <summary>
+    /// Stores for items issued by quantity without a lot. A company indent is usually served from the battalion store, so the stores of the whole
+    /// battalion are offered when the Kote NCO may see them; otherwise only the working unit's own stores.
+    /// </summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<StoreListItem> Stores { get; set; } = [];
+
+    private async Task LoadStoresAsync(CancellationToken ct)
+    {
+        var top = Session.CurrentUnit;
+        while (top?.ParentUnitId is { } parent && Session.Units.FirstOrDefault(u => u.Id == parent) is { } up)
+        {
+            top = up;
+        }
+
+        try
+        {
+            var all = new List<StoreListItem>();
+            if (top is not null)
+            {
+                var page = await Api.StoresAsync(new ListQuery(Take: 200, UnitId: top.Id, Sort: "storeCode"), ct);
+                all.AddRange(page.Items.Where(s => s.IsActive));
+            }
+
+            Stores = all.Count > 0 ? all : Reference.Stores;
+        }
+        catch (ApiException)
+        {
+            Stores = Reference.Stores;
+        }
+    }
 
     [ObservableProperty]
     public partial DutyIssueRow? SelectedOut { get; set; }
@@ -535,6 +664,11 @@ public sealed partial class DutyDeskViewModel(PageContext context) : PageViewMod
 
     public bool CanPrepare => SelectedLine is { Remaining: > 0 };
 
+    public bool ShowLotFields => IsLot && CanPrepare;
+
+    /// <summary>The selected line has been prepared and now waits for someone else: the form is hidden and a status line explains what happens next.</summary>
+    public bool HasInFlightLine => SelectedLine is { HasInFlight: true };
+
     public bool CanReportDefect => Session.Can(Capability.MaintenanceRecord);
 
     public bool CanIssue => Session.Can(Capability.DutyIssue);
@@ -548,15 +682,18 @@ public sealed partial class DutyDeskViewModel(PageContext context) : PageViewMod
     protected override async Task<bool> LoadAsync(CancellationToken ct)
     {
         SelectedCondition ??= Conditions[0];
+        await LoadStoresAsync(ct);
         var selected = SelectedIndent?.Item.Id;
         var indents = await Api.DutyIndentsAsync(UnitId, ct);
         Approved.Clear();
+        var lines = await Api.DutyIssueLinesAsync(UnitId, "PREPARED,VERIFIED,ISSUED,HANDED_OVER,RETURN_PREPARED,RETURNED", ct);
         foreach (var i in indents.Where(i => i.StatusCode == "APPROVED"))
         {
-            Approved.Add(new DutyIndentRow(i));
+            var mine = lines.Where(l => l.IndentId == i.Id).Select(l => l.StatusCode).ToList();
+            var next = mine.Contains("PREPARED") ? L["DutyDesk.Next.Prepared"] : mine.Contains("VERIFIED") ? L["DutyDesk.Next.Verified"] : null;
+            Approved.Add(new DutyIndentRow(i, next));
         }
 
-        var lines = await Api.DutyIssueLinesAsync(UnitId, "PREPARED,VERIFIED,ISSUED,HANDED_OVER,RETURN_PREPARED,RETURNED", ct);
         Waiting.Clear();
         Out.Clear();
         Damaged.Clear();
@@ -585,10 +722,24 @@ public sealed partial class DutyDeskViewModel(PageContext context) : PageViewMod
     private async Task SearchSoldiersAsync(CancellationToken ct)
     {
         var soldiers = await Api.DutySoldiersAsync(UnitId, Search, ct);
+        // A new search must not silently drop the soldier already chosen: keep the choice, show it in the list.
+        var chosen = SelectedSoldier;
         Soldiers.Clear();
         foreach (var s in soldiers)
         {
             Soldiers.Add(s);
+        }
+
+        if (chosen is not null)
+        {
+            var same = Soldiers.FirstOrDefault(s => s.PersonId == chosen.PersonId);
+            if (same is null)
+            {
+                Soldiers.Insert(0, chosen);
+                same = chosen;
+            }
+
+            SelectedSoldier = same;
         }
     }
 
@@ -608,8 +759,11 @@ public sealed partial class DutyDeskViewModel(PageContext context) : PageViewMod
             var detail = await Api.DutyIndentAsync(row.Item.Id, ct);
             foreach (var line in detail.Lines)
             {
-                Lines.Add(new DutyIndentLineRow(line));
+                var flying = detail.IssueLines.Where(l => l.IndentLineId == line.Id && l.StatusCode is "PREPARED" or "VERIFIED").ToList();
+                Lines.Add(new DutyIndentLineRow(line, flying.Sum(l => l.Quantity), flying.Count > 0 && flying.All(l => l.StatusCode == "VERIFIED")));
             }
+
+            SelectedLine = Lines.FirstOrDefault();
         }
         catch (ApiException ex)
         {
@@ -840,7 +994,10 @@ public sealed partial class DutyVerificationViewModel(PageContext context) : Pag
     public partial DutyIssueRow? Selected { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedHandover))]
     public partial DutyHandoverView? SelectedHandover { get; set; }
+
+    public bool HasSelectedHandover => SelectedHandover is not null;
 
     [ObservableProperty]
     public partial string? Scanned { get; set; }

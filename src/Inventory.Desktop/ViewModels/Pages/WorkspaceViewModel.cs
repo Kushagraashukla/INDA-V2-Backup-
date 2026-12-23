@@ -171,6 +171,7 @@ public sealed partial class WorkspaceViewModel : PageViewModel
         { Kind: "ACCEPTANCE" } => NavigateAsync(PageKey.Inspections),
         { Kind: "SOP_REVIEW" } => NavigateAsync(PageKey.Settings),
         { SubjectType: "trx_document", Kind: not "APPROVAL" } t => NavigateAsync(PageKey.DocumentDetail, t.SubjectId),
+        { Kind: "APPROVAL" } t => NavigateAsync(PageKey.Approvals, t.SubjectId),
         _ => NavigateAsync(PageKey.Approvals),
     };
 

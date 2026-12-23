@@ -13,7 +13,15 @@
         <StackPanel>
           <c:MessageBar Message="{Binding ActionMessage}" />
 
-          <Border Style="{StaticResource Panel}" Margin="0,0,0,16" Visibility="{Binding CanRaise, Converter={StaticResource BoolToVisible}}">
+          <!-- Two clear modes: follow what exists, or create something new. They never share a screen. -->
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <Button Style="{StaticResource Button.Primary}" Content="{l:T DutyIndent.Tab.Mine}" Margin="0,0,8,0" Visibility="{Binding ShowList, Converter={StaticResource BoolToVisible}}" />
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T DutyIndent.Tab.Mine}" Margin="0,0,8,0" Command="{Binding OpenMyIndentsCommand}" Visibility="{Binding ShowRaise, Converter={StaticResource BoolToVisible}}" />
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T DutyIndent.Tab.New}" Command="{Binding OpenNewIndentCommand}" Visibility="{Binding ShowList, Converter={StaticResource BoolToVisible}}" />
+            <Button Style="{StaticResource Button.Primary}" Content="{l:T DutyIndent.Tab.New}" Visibility="{Binding ShowRaise, Converter={StaticResource BoolToVisible}}" />
+          </StackPanel>
+
+                    <Border Style="{StaticResource Panel}" Margin="0,0,0,16" Visibility="{Binding ShowRaise, Converter={StaticResource BoolToVisible}}">
             <StackPanel>
               <TextBlock Text="{l:T DutyIndent.Section.Raise}" Style="{StaticResource Text.Overline}" Margin="0,0,0,12" />
               <c:FormField Label="{l:T DutyIndent.Field.Activity}" IsRequired="True" Margin="0,0,0,12">
@@ -40,7 +48,9 @@
 
               <TextBlock Text="{l:T DutyIndent.Section.Lines}" Style="{StaticResource Text.Label}" Margin="0,0,0,6" />
               <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBox Width="240" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{l:T Hav.Field.Search}" AutomationProperties.Name="{l:T Hav.Field.Search}" Margin="0,0,8,0" />
+                <TextBox Width="240" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{l:T Hav.Field.Search}" AutomationProperties.Name="{l:T Hav.Field.Search}" Margin="0,0,8,0">
+                  <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchSoldiersCommand}" /></TextBox.InputBindings>
+                </TextBox>
                 <Button Style="{StaticResource Button.Secondary}" Content="{l:T Common.Search}" Command="{Binding SearchSoldiersCommand}" />
               </StackPanel>
               <DataGrid ItemsSource="{Binding Soldiers}" SelectedItem="{Binding SelectedSoldier}" MaxHeight="180" Margin="0,0,0,12" AutomationProperties.Name="{l:T Hav.Field.Soldier}">
@@ -67,69 +77,73 @@
                   <DataGridTextColumn Header="{l:T Column.Quantity}" Binding="{Binding Quantity}" Width="90" />
                 </DataGrid.Columns>
               </DataGrid>
-              <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
+              <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
               <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Content="{l:T DutyIndent.Raise}" Command="{Binding RaiseCommand}" />
             </StackPanel>
           </Border>
 
-          <TextBlock Text="{l:T DutyIndent.Section.Track}" Style="{StaticResource Text.Overline}" Margin="0,0,0,8" />
-          <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,16">
-            <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" MaxHeight="300" AutomationProperties.Name="{l:T DutyIndent.Section.Track}">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="{l:T Column.Number}" Binding="{Binding Item.IndentNumber}" Width="130" />
-                <DataGridTextColumn Header="{l:T DutyIndent.Field.Activity}" Binding="{Binding Activity}" Width="110" />
-                <DataGridTextColumn Header="{l:T DutyIndent.Field.Reference}" Binding="{Binding Item.DutyReference}" Width="*" />
-                <DataGridTextColumn Header="{l:T Column.Status}" Binding="{Binding Status}" Width="140" />
-                <DataGridTextColumn Header="{l:T Duty.Col.Progress}" Binding="{Binding Progress}" Width="80" />
-                <DataGridTextColumn Header="{l:T Hav.Col.Reason}" Binding="{Binding Reason}" Width="2*" />
-              </DataGrid.Columns>
-            </DataGrid>
-          </Border>
-          <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
-            <StackPanel>
-              <TextBlock Text="{Binding DetailSummary}" TextWrapping="Wrap" Margin="0,0,0,12" AutomationProperties.Name="{l:T Hav.Section.Detail}" />
-              <DataGrid ItemsSource="{Binding Lines}" MaxHeight="160" Margin="0,0,0,12" AutomationProperties.Name="{l:T DutyIndent.Section.Lines}">
+          <StackPanel Visibility="{Binding ShowList, Converter={StaticResource BoolToVisible}}">
+            <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,16">
+              <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" MaxHeight="260" AutomationProperties.Name="{l:T DutyIndent.Section.Track}">
                 <DataGrid.Columns>
-                  <DataGridTextColumn Header="{l:T Hav.Field.Soldier}" Binding="{Binding Line.PersonName}" Width="2*" />
-                  <DataGridTextColumn Header="{l:T Column.Item}" Binding="{Binding Line.ItemName}" Width="2*" />
-                  <DataGridTextColumn Header="{l:T Duty.Col.IssuedOf}" Binding="{Binding Quantities}" Width="90" />
-                  <DataGridTextColumn Header="{l:T Column.Status}" Binding="{Binding Status}" Width="*" />
-                </DataGrid.Columns>
-              </DataGrid>
-              <TextBlock Text="{l:T Duty.Section.IssueLines}" Style="{StaticResource Text.Label}" Margin="0,0,0,6" />
-              <DataGrid ItemsSource="{Binding IssueLines}" SelectedItem="{Binding SelectedIssueLine}" MaxHeight="200" Margin="0,0,0,12" AutomationProperties.Name="{l:T Duty.Section.IssueLines}">
-                <DataGrid.Columns>
-                  <DataGridTextColumn Header="{l:T Hav.Field.Soldier}" Binding="{Binding Line.PersonName}" Width="*" />
-                  <DataGridTextColumn Header="{l:T Duty.Col.Serial}" Binding="{Binding Serial}" Width="130" />
+                  <DataGridTextColumn Header="{l:T Column.Number}" Binding="{Binding Item.IndentNumber}" Width="130" />
+                  <DataGridTextColumn Header="{l:T DutyIndent.Field.Activity}" Binding="{Binding Activity}" Width="110" />
+                  <DataGridTextColumn Header="{l:T DutyIndent.Field.Reference}" Binding="{Binding Item.DutyReference}" Width="*" />
                   <DataGridTextColumn Header="{l:T Column.Status}" Binding="{Binding Status}" Width="170" />
-                  <DataGridTextColumn Header="{l:T Duty.Col.Acknowledged}" Binding="{Binding Acknowledged}" Width="2*" />
                 </DataGrid.Columns>
               </DataGrid>
-              <c:FormField Label="{l:T Workflow.Field.Remarks}" Margin="0,0,0,12">
-                <TextBox Text="{Binding Remarks, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Workflow.Field.Remarks}" />
-              </c:FormField>
-              <WrapPanel>
-                <Button Style="{StaticResource Button.Primary}" Content="{l:T Duty.Acknowledge}" Command="{Binding AcknowledgeCommand}" Margin="0,0,8,8" Visibility="{Binding CanRaise, Converter={StaticResource BoolToVisible}}" />
-                <Button Style="{StaticResource Button.Secondary}" Content="{l:T DutyIndent.SendAgain}" Command="{Binding SendAgainCommand}" Margin="0,0,8,8" Visibility="{Binding CanSendAgain, Converter={StaticResource BoolToVisible}}" />
-                <Button Style="{StaticResource Button.Secondary}" Content="{l:T DutyIndent.Cancel}" Command="{Binding CancelCommand}" Margin="0,0,8,8" Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisible}}" />
-                <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.DutyIndentForm}" Command="{Binding PrintCommand}" Margin="0,0,8,8" />
-              </WrapPanel>
-            </StackPanel>
-          </Border>
-          <TextBlock Text="{l:T Hav.Section.History}" Style="{StaticResource Text.Overline}" Margin="0,0,0,8" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}" />
-          <Border Style="{StaticResource Panel.Flush}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
-            <DataGrid ItemsSource="{Binding History}" MaxHeight="220" AutomationProperties.Name="{l:T Hav.Section.History}">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="{l:T Hav.Col.Step}" Binding="{Binding Stage.StepNo}" Width="60" />
-                <DataGridTextColumn Header="{l:T Hav.Col.Action}" Binding="{Binding Action}" Width="*" />
-                <DataGridTextColumn Header="{l:T Hav.Col.Role}" Binding="{Binding Stage.RequiredRoleCode}" Width="*" />
-                <DataGridTextColumn Header="{l:T Column.Status}" Binding="{Binding Decision}" Width="*" />
-                <DataGridTextColumn Header="{l:T Hav.Col.By}" Binding="{Binding By}" Width="*" />
-                <DataGridTextColumn Header="{l:T Column.When}" Binding="{Binding When}" Width="150" />
-                <DataGridTextColumn Header="{l:T Hav.Col.Reason}" Binding="{Binding Stage.Remarks}" Width="2*" />
-              </DataGrid.Columns>
-            </DataGrid>
-          </Border>
+            </Border>
+            <TextBlock Text="{l:T DutyIndent.PickOne}" Margin="0,0,0,16" Visibility="{Binding HasSelection, Converter={StaticResource BoolToCollapsed}}" />
+            <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
+              <StackPanel>
+                <TextBlock Text="{Binding DetailSummary}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,12" AutomationProperties.Name="{l:T Hav.Section.Detail}" />
+                <DataGrid ItemsSource="{Binding Progress}" SelectedItem="{Binding SelectedProgress}" MaxHeight="220" Margin="0,0,0,12" AutomationProperties.Name="{l:T DutyIndent.Section.Lines}">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="{l:T Hav.Field.Soldier}" Binding="{Binding Line.PersonName}" Width="*" />
+                    <DataGridTextColumn Header="{l:T Column.Item}" Binding="{Binding Line.ItemName}" Width="*" />
+                    <DataGridTextColumn Header="{l:T Column.Quantity}" Binding="{Binding Line.RequestedQuantity}" Width="80" />
+                    <DataGridTextColumn Header="{l:T DutyIndent.Col.Where}" Binding="{Binding Where}" Width="2*" />
+                  </DataGrid.Columns>
+                </DataGrid>
+
+                <!-- The one thing to do now: the receipt button exists only while it can be pressed -->
+                <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding CanAcknowledgeSelected, Converter={StaticResource BoolToVisible}}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding AcknowledgeQuestion}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <c:FormField Label="{l:T Workflow.Field.Remarks}" Margin="0,0,0,8">
+                      <TextBox Text="{Binding Remarks, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Workflow.Field.Remarks}" />
+                    </c:FormField>
+                    <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Content="{l:T Duty.Acknowledge}" Command="{Binding AcknowledgeCommand}" />
+                  </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding SelectedLineNote}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="{Binding HasSelectedLineNote, Converter={StaticResource BoolToVisible}}" />
+                <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                <WrapPanel>
+                  <Button Style="{StaticResource Button.Secondary}" Content="{l:T DutyIndent.SendAgain}" Command="{Binding SendAgainCommand}" Margin="0,0,8,8" Visibility="{Binding CanSendAgain, Converter={StaticResource BoolToVisible}}" />
+                  <Button Style="{StaticResource Button.Secondary}" Content="{l:T DutyIndent.Cancel}" Command="{Binding CancelCommand}" Margin="0,0,8,8" Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisible}}" />
+                  <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.DutyIndentForm}" Command="{Binding PrintCommand}" Margin="0,0,8,8" />
+                </WrapPanel>
+                <c:FormField Label="{l:T DutyIndent.CancelReason}" Margin="0,4,0,0" Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisible}}">
+                  <TextBox Text="{Binding Remarks, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T DutyIndent.CancelReason}" />
+                </c:FormField>
+              </StackPanel>
+            </Border>
+            <Expander Header="{l:T DutyIndent.ApprovalDetails}" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
+              <Border Style="{StaticResource Panel.Flush}">
+                <DataGrid ItemsSource="{Binding History}" MaxHeight="220" AutomationProperties.Name="{l:T Hav.Section.History}">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="{l:T Hav.Col.Action}" Binding="{Binding Action}" Width="*" />
+                    <DataGridTextColumn Header="{l:T Hav.Col.Role}" Binding="{Binding Stage.RequiredRoleCode}" Width="*" />
+                    <DataGridTextColumn Header="{l:T Column.Status}" Binding="{Binding Decision}" Width="*" />
+                    <DataGridTextColumn Header="{l:T Hav.Col.By}" Binding="{Binding By}" Width="*" />
+                    <DataGridTextColumn Header="{l:T Column.When}" Binding="{Binding When}" Width="150" />
+                    <DataGridTextColumn Header="{l:T Hav.Col.Reason}" Binding="{Binding Stage.Remarks}" Width="2*" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </Border>
+            </Expander>
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </c:StatePanel>
@@ -154,6 +168,7 @@
                 <DataGridTextColumn Header="{l:T DutyIndent.Field.Reference}" Binding="{Binding Item.DutyReference}" Width="*" />
                 <DataGridTextColumn Header="{l:T Duty.Window}" Binding="{Binding Window}" Width="2*" />
                 <DataGridTextColumn Header="{l:T Duty.Col.Progress}" Binding="{Binding Progress}" Width="80" />
+                <DataGridTextColumn Header="{l:T DutyDesk.Col.NextStep}" Binding="{Binding NextStep}" Width="*" />
               </DataGrid.Columns>
             </DataGrid>
           </Border>
@@ -170,7 +185,7 @@
               <c:FormField Label="{l:T Duty.Field.Serial}" Margin="0,0,0,12" Visibility="{Binding CanPrepare, Converter={StaticResource BoolToVisible}}">
                 <ComboBox ItemsSource="{Binding Serials}" SelectedItem="{Binding SelectedSerial}" DisplayMemberPath="SerialNumber" AutomationProperties.Name="{l:T Duty.Field.Serial}" />
               </c:FormField>
-              <WrapPanel Visibility="{Binding IsLot, Converter={StaticResource BoolToVisible}}">
+              <WrapPanel Visibility="{Binding ShowLotFields, Converter={StaticResource BoolToVisible}}">
                 <c:FormField Label="{l:T Duty.Field.Lot}" Margin="0,0,16,12">
                   <ComboBox Width="260" ItemsSource="{Binding Lots}" SelectedItem="{Binding SelectedLot}" DisplayMemberPath="LotNumber" AutomationProperties.Name="{l:T Duty.Field.Lot}" />
                 </c:FormField>
@@ -181,8 +196,14 @@
                   <TextBox Width="100" Text="{Binding LotQuantity, UpdateSourceTrigger=PropertyChanged}" MaxLength="6" AutomationProperties.Name="{l:T Column.Quantity}" />
                 </c:FormField>
               </WrapPanel>
-              <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
-              <WrapPanel>
+              <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding HasInFlightLine, Converter={StaticResource BoolToVisible}}">
+                <StackPanel>
+                  <TextBlock Text="{Binding SelectedLine.Status}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <TextBlock Text="{l:T DutyDesk.Line.Done}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+              </Border>
+              <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
+              <WrapPanel Visibility="{Binding CanPrepare, Converter={StaticResource BoolToVisible}}">
                 <Button Style="{StaticResource Button.Primary}" Content="{l:T DutyDesk.Prepare}" Command="{Binding PrepareCommand}" Margin="0,0,8,8" />
                 <Button Style="{StaticResource Button.Secondary}" Content="{l:T DutyDesk.CancelLine}" Command="{Binding CancelLineCommand}" Margin="0,0,8,8" />
               </WrapPanel>
@@ -232,12 +253,14 @@
               <c:FormField Label="{l:T Duty.Field.ConditionRemarks}" Margin="0,0,0,12">
                 <TextBox Text="{Binding ConditionRemarks, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Duty.Field.ConditionRemarks}" />
               </c:FormField>
-              <TextBlock Text="{Binding ReturnProblem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.Name="{l:T Duty.Field.ReturnProblem}" />
+              <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding ReturnProblem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.Name="{l:T Duty.Field.ReturnProblem}" />
               <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Content="{l:T DutyDesk.Return}" Command="{Binding ReturnCommand}" Margin="0,0,0,16" />
 
               <TextBlock Text="{l:T DutyDesk.Section.Handover}" Style="{StaticResource Text.Label}" Margin="0,0,0,6" />
               <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                <TextBox Width="240" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{l:T Hav.Field.Search}" AutomationProperties.Name="{l:T Hav.Field.Search}" Margin="0,0,8,0" />
+                <TextBox Width="240" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{l:T Hav.Field.Search}" AutomationProperties.Name="{l:T Hav.Field.Search}" Margin="0,0,8,0">
+                  <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchSoldiersCommand}" /></TextBox.InputBindings>
+                </TextBox>
                 <Button Style="{StaticResource Button.Secondary}" Content="{l:T Common.Search}" Command="{Binding SearchSoldiersCommand}" />
               </StackPanel>
               <DataGrid ItemsSource="{Binding Soldiers}" SelectedItem="{Binding SelectedSoldier}" MaxHeight="160" Margin="0,0,0,12" AutomationProperties.Name="{l:T DutyDesk.Field.HandoverTo}">
@@ -310,7 +333,7 @@
               <c:FormField Label="{l:T Workflow.Field.Remarks}" Margin="0,0,0,12">
                 <TextBox Text="{Binding Remarks, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Workflow.Field.Remarks}" />
               </c:FormField>
-              <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
+              <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
               <WrapPanel>
                 <Button Style="{StaticResource Button.Primary}" Content="{l:T DutyVerify.Verify}" Command="{Binding VerifyCommand}" Margin="0,0,8,8" />
                 <Button Style="{StaticResource Button.Secondary}" Content="{l:T DutyVerify.Reject}" Command="{Binding RejectCommand}" Margin="0,0,8,8" />
@@ -330,7 +353,7 @@
               </DataGrid.Columns>
             </DataGrid>
           </Border>
-          <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Content="{l:T DutyVerify.VerifyHandover}" Command="{Binding VerifyHandoverCommand}" Margin="0,0,0,16" />
+          <Button Visibility="{Binding HasSelectedHandover, Converter={StaticResource BoolToVisible}}" Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left" Content="{l:T DutyVerify.VerifyHandover}" Command="{Binding VerifyHandoverCommand}" Margin="0,0,0,16" />
 
           <TextBlock Text="{l:T DutyVerify.Section.Out}" Style="{StaticResource Text.Overline}" Margin="0,0,0,8" />
           <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,12">
@@ -395,7 +418,7 @@
               <c:FormField Label="{l:T DutyClose.Field.Remarks}" Margin="0,0,0,12">
                 <TextBox Text="{Binding Remarks, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T DutyClose.Field.Remarks}" />
               </c:FormField>
-              <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
+              <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,0,0,8" />
               <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Content="{l:T DutyClose.Close}" Command="{Binding CloseCommand}" IsEnabled="{Binding CanClose}" />
             </StackPanel>
           </Border>
