@@ -44,6 +44,9 @@ public abstract partial class PageViewModel(PageContext context) : ObservableObj
 
     protected UserSession Session => Context.Session;
 
+    /// <summary>True when this account may record stock movements (receive, issue, return); screens hide those buttons otherwise.</summary>
+    public bool CanRecordStock => Session.Can(Capability.RecordStock);
+
     protected ReferenceData Reference => Context.Reference;
 
     protected IDialogService Dialogs => Context.Dialogs;
@@ -63,7 +66,10 @@ public abstract partial class PageViewModel(PageContext context) : ObservableObj
     public string GroupTitle => L[GroupKey];
 
     /// <summary>The breadcrumb is shown only when it adds information (not "My workspace › My workspace").</summary>
-    public bool ShowBreadcrumb => GroupTitle != Title;
+    public bool ShowBreadcrumb => Key != PageKey.Workspace;
+
+    /// <summary>The group is a trail segment only when it differs from the page name.</summary>
+    public bool ShowGroupCrumb => GroupTitle != Title;
 
     /// <summary>One plain sentence under the title explaining what the page is for.</summary>
     public virtual string? SubtitleKey => null;
@@ -99,7 +105,12 @@ public abstract partial class PageViewModel(PageContext context) : ObservableObj
 
     protected async Task LoadSafelyAsync(CancellationToken ct)
     {
-        State = ViewState.Loading;
+        // A page that is already showing stays on screen while it refreshes (no flash back to "loading", no jump to the top).
+        if (State != ViewState.Ready)
+        {
+            State = ViewState.Loading;
+        }
+
         LoadError = null;
         try
         {
@@ -150,6 +161,13 @@ public abstract partial class PageViewModel(PageContext context) : ObservableObj
         {
             Context.Feed.Record(activity, reference);
         }
+    }
+
+    /// <summary>Like <see cref="Announce"/>, and also shows the outcome at the top of this page, where the person who just clicked is looking.</summary>
+    protected void AnnounceInline(UserMessage message, string? activity = null, string? reference = null)
+    {
+        Announce(message, activity, reference);
+        ActionMessage = message;
     }
 
     protected Task NavigateAsync(PageKey key, object? parameter = null) =>

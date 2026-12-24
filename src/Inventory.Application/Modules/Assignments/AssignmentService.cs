@@ -1,10 +1,12 @@
 using Inventory.Application.Common.Abstractions;
 using Inventory.Application.Common.Errors;
 using Inventory.Application.Common.Security;
+using Inventory.Application.Modules.Inventory;
 using Inventory.Application.Modules.Personnel;
 using Inventory.Domain.Modules.Personnel;
 using Inventory.Application.Modules.Transactions;
 using Inventory.Domain.Modules.Assignments;
+using Inventory.Domain.Modules.Inventory;
 using Inventory.Domain.Modules.Transactions;
 
 namespace Inventory.Application.Modules.Assignments;
@@ -48,6 +50,7 @@ public sealed record AssignmentCreated(Guid AssignmentId, string AssignmentNumbe
 public sealed class AssignmentService(
     IAssignmentData data,
     IPersonnelData personnel,
+    IInventoryData inventory,
     DocumentService documents,
     ITransactionData transactions,
     IAccessControl access,
@@ -77,6 +80,16 @@ public sealed class AssignmentService(
                 if (command.TeamId is { } teamId)
                 {
                     Guard.Found(await personnel.FindTeamAsync(teamId, ct).ConfigureAwait(false), "Team", teamId);
+                }
+
+                foreach (var line in command.Lines)
+                {
+                    var itemType = Guard.Found(await inventory.FindItemTypeAsync(line.ItemTypeId, ct).ConfigureAwait(false), "Item type", line.ItemTypeId);
+                    var mode = await AssignmentModeResolver.ResolveAsync(inventory, itemType.CategoryId, ct).ConfigureAwait(false);
+                    Guard.Rule(mode != AssignmentModes.Individual || command.PersonId is not null, "asg.mode.individual_only",
+                        $"{itemType.ItemCode} is issued to one person only, not to a team.");
+                    Guard.Rule(mode != AssignmentModes.Team || command.TeamId is not null, "asg.mode.team_only",
+                        $"{itemType.ItemCode} is issued to a team only, not to one person.");
                 }
 
                 var lines = command.Lines.Select(l => l with { PersonId = command.PersonId, TeamId = command.TeamId }).ToList();

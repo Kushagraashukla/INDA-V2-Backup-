@@ -25,13 +25,13 @@
   <DataTemplate DataType="{x:Type p:StockPositionViewModel}">
     <DockPanel>
       <DockPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
-        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding IssueCommand}" Margin="10,0,0,0" AutomationProperties.Name="{l:T Nav.Issue}">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding IssueCommand}" Margin="10,0,0,0" AutomationProperties.Name="{l:T Nav.Issue}" Visibility="{Binding CanRecordStock, Converter={StaticResource BoolToVisible}}">
           <StackPanel Orientation="Horizontal">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE898;" Margin="0,0,8,0" />
             <TextBlock Text="{l:T Nav.Issue}" />
           </StackPanel>
         </Button>
-        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Command="{Binding ReceiveCommand}" AutomationProperties.Name="{l:T Nav.Receive}">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Command="{Binding ReceiveCommand}" AutomationProperties.Name="{l:T Nav.Receive}" Visibility="{Binding CanRecordStock, Converter={StaticResource BoolToVisible}}">
           <StackPanel Orientation="Horizontal">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" Margin="0,0,8,0" />
             <TextBlock Text="{l:T Nav.Receive}" />
@@ -518,7 +518,7 @@
         <ComboBox DockPanel.Dock="Left" Style="{StaticResource FilterBox}" ItemsSource="{Binding Statuses}" SelectedValue="{Binding List.Status}" AutomationProperties.Name="{l:T Filter.Status}" />
         <ComboBox DockPanel.Dock="Left" Style="{StaticResource FilterBox}" ItemsSource="{Binding Types}" SelectedValue="{Binding List.Kind}" AutomationProperties.Name="{l:T Filter.Type}" />
         <Button DockPanel.Dock="Left" Style="{StaticResource Button.Secondary}" Command="{Binding List.ApplyCommand}" Content="{l:T Filter.Apply}" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding ReturnItemsCommand}" AutomationProperties.Name="{l:T Nav.Return}">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding ReturnItemsCommand}" AutomationProperties.Name="{l:T Nav.Return}" Visibility="{Binding CanRecordStock, Converter={StaticResource BoolToVisible}}">
           <StackPanel Orientation="Horizontal">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE7A7;" Margin="0,0,8,0" />
             <TextBlock Text="{l:T Nav.Return}" />

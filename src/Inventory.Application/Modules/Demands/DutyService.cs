@@ -12,6 +12,7 @@ using Inventory.Application.Modules.Transactions;
 using Inventory.Domain.Modules.Approvals;
 using Inventory.Domain.Modules.Demands;
 using Inventory.Domain.Modules.Identity;
+using Inventory.Domain.Modules.Inventory;
 using Inventory.Domain.Modules.Maintenance;
 using Inventory.Domain.Modules.Reconciliation;
 using Inventory.Domain.Modules.Transactions;
@@ -124,6 +125,8 @@ public sealed class DutyService(
         {
             Guard.Rule(input.Quantity > 0, "duty.indent.quantity", $"Line {lineNo + 1}: the quantity must be at least 1.");
             var itemType = Guard.Found(await inventory.FindItemTypeAsync(input.ItemTypeId, ct).ConfigureAwait(false), "Item type", input.ItemTypeId);
+            Guard.Rule(await AssignmentModeResolver.ResolveAsync(inventory, itemType.CategoryId, ct).ConfigureAwait(false) != AssignmentModes.Team,
+                "asg.mode.team_only", $"{itemType.ItemCode} is issued to a team only, not to one soldier.");
             Guard.Rule(!itemType.IsSerialized || input.Quantity == 1, "duty.indent.serial_quantity", $"Line {lineNo + 1}: a serialized item is requested one per line, for one named soldier.");
             var person = Guard.Found(await personnel.FindPersonAsync(input.PersonId, ct).ConfigureAwait(false), "Person", input.PersonId);
             Guard.Rule(seen.Add((person.Id, itemType.Id)), "duty.indent.duplicate_line", $"Line {lineNo + 1}: the same soldier and item are already on this indent.");

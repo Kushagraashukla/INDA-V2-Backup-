@@ -1,6 +1,6 @@
 namespace Inventory.Application.Modules.Inventory;
 
-public sealed record CreateItemCategory(string CategoryCode, string Name, string? NameLocal, Guid? ParentCategoryId, int SortOrder);
+public sealed record CreateItemCategory(string CategoryCode, string Name, string? NameLocal, Guid? ParentCategoryId, int SortOrder, string? AssignmentModeCode = null);
 
 public sealed record CreateItemType(
     Guid CategoryId,

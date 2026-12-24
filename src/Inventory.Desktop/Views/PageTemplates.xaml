@@ -9,6 +9,7 @@
     <ResourceDictionary Source="pack://application:,,,/Inventory.Desktop;component/Views/Pages/RecordsAdminPages.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Inventory.Desktop;component/Views/Pages/ExtendedPages.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Inventory.Desktop;component/Views/Pages/PortalPages.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Inventory.Desktop;component/Views/Pages/RecordPreviews.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Inventory.Desktop;component/Views/Pages/PermanentIssuePages.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Inventory.Desktop;component/Views/Pages/DutyPages.xaml" />
   </ResourceDictionary.MergedDictionaries>

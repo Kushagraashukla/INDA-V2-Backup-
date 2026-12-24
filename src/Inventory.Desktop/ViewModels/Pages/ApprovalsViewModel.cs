@@ -191,8 +191,36 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
         return all;
     }
 
+    /// <summary>Puts "who gets what" on every waiting request of these kinds, so the approver sees the items without opening it.</summary>
+    private async Task AddDemandSummariesAsync(List<ApprovalRow> rows, CancellationToken ct)
+    {
+        foreach (var row in rows.Where(r => r.Request.StatusCode == "PENDING" && r.Request.ActionCode is "DMD.PERMANENT_ISSUE" or "DMD.DUTY_INDENT").Take(40))
+        {
+            try
+            {
+                if (row.Request.ActionCode == "DMD.PERMANENT_ISSUE")
+                {
+                    var pi = await Api.PermanentIssueAsync(row.Request.SubjectId, ct);
+                    row.Summary = $"{pi.Item.ItemName} → {pi.Item.PersonName}";
+                }
+                else
+                {
+                    var lines = (await Api.DutyIndentAsync(row.Request.SubjectId, ct)).Lines.OrderBy(l => l.LineNo).ToList();
+                    row.Summary = lines.Count == 0 ? null
+                        : lines.Count == 1 ? $"{lines[0].ItemName} → {lines[0].PersonName}"
+                        : $"{lines[0].ItemName} → {lines[0].PersonName} (+{lines.Count - 1})";
+                }
+            }
+            catch (ApiException)
+            {
+                // Not readable by this approver: the row stays as it is.
+            }
+        }
+    }
+
     private async Task AddDutySummariesAsync(List<ApprovalRow> rows, CancellationToken ct)
     {
+        await AddDemandSummariesAsync(rows, ct);
         var duty = rows.Where(r => r.Request.ActionCode == "TRX.DUTY_OUT").ToList();
         if (duty.Count == 0)
         {
@@ -277,7 +305,7 @@ public sealed partial class ApprovalsViewModel(PageContext context) : PageViewMo
                 }
             }
 
-            if (r.ActionCode == "DMD.PERMANENT_ISSUE" && r.SubjectType == "dmd_demand")
+            if (r.ActionCode == "DMD.PERMANENT_ISSUE")
             {
                 try
                 {

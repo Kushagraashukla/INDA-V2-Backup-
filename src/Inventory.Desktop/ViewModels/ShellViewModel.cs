@@ -37,10 +37,55 @@ public sealed partial class NavEntry(NavItem item) : ObservableObject
 
     public string Glyph => Item.Glyph;
 
+    /// <summary>Plain sentence shown on hover: what this page is for (falls back to the label).</summary>
+    public string Tip => Tips.TryGetValue(Item.Key, out var key) ? Loc.Instance[key] : Label;
+
+    private static readonly Dictionary<PageKey, string> Tips = new()
+    {
+        [PageKey.Workspace] = "Nav.Tip.Workspace",
+        [PageKey.Demands] = "Nav.Tip.Demands",
+        [PageKey.HavPortal] = "Nav.Tip.HavPortal",
+        [PageKey.IssueDesk] = "Nav.Tip.IssueDesk",
+        [PageKey.DutyIndents] = "Nav.Tip.DutyIndents",
+        [PageKey.StockPosition] = "Nav.Tip.StockPosition",
+        [PageKey.Transactions] = "Nav.Tip.Transactions",
+        [PageKey.Catalogue] = "Nav.Tip.Catalogue",
+        [PageKey.Assignments] = "Nav.Tip.Assignments",
+        [PageKey.Inspections] = "Nav.Tip.Inspections",
+        [PageKey.Reconciliation] = "Nav.Tip.Reconciliation",
+        [PageKey.Receive] = "Nav.Tip.Receive",
+        [PageKey.Issue] = "Nav.Tip.Issue",
+        [PageKey.Return] = "Nav.Tip.Return",
+        [PageKey.Replace] = "Nav.Tip.Replace",
+        [PageKey.Personnel] = "Nav.Tip.Personnel",
+        [PageKey.Maintenance] = "Nav.Tip.Maintenance",
+        [PageKey.ReportDefect] = "Nav.Tip.ReportDefect",
+        [PageKey.Handovers] = "Nav.Tip.Handovers",
+        [PageKey.Reports] = "Nav.Tip.Reports",
+        [PageKey.AuditLog] = "Nav.Tip.AuditLog",
+        [PageKey.Organization] = "Nav.Tip.Organization",
+        [PageKey.Users] = "Nav.Tip.Users",
+        [PageKey.Roles] = "Nav.Tip.Roles",
+        [PageKey.Settings] = "Nav.Tip.Settings",
+        [PageKey.Backups] = "Nav.Tip.Backups",
+        [PageKey.DutyDesk] = "Nav.Tip.DutyDesk",
+        [PageKey.DutyVerification] = "Nav.Tip.DutyVerification",
+        [PageKey.DutyDayClose] = "Nav.Tip.DutyDayClose",
+        [PageKey.Dispatch] = "Nav.Tip.Dispatch",
+        [PageKey.IncomingDispatches] = "Nav.Tip.IncomingDispatches",
+        [PageKey.MyCharge] = "Nav.Tip.MyCharge",
+        [PageKey.AmmunitionPortal] = "Nav.Tip.AmmunitionPortal",
+        [PageKey.Approvals] = "Nav.Tip.Approvals",
+    };
+
     [ObservableProperty]
     public partial bool IsActive { get; set; }
 
-    public void Refresh() => OnPropertyChanged(nameof(Label));
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(Tip));
+    }
 }
 
 public sealed class NavSection(NavGroup group, IReadOnlyList<NavEntry> entries)
@@ -122,6 +167,47 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public ObservableCollection<NavSection> Sections { get; } = [];
 
+    // ---- Left navigation: the havildar gets the roomy, collapsible rail first; other profiles keep the compact one until approved ----
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RailWidth), nameof(ShowRailLabels), nameof(RailToggleGlyph), nameof(RailToggleTip), nameof(RailMarkMargin), nameof(ShowRailHint))]
+    public partial bool IsRailCollapsed { get; set; }
+
+    public bool IsRoomyRail => true;
+
+    public bool ShowRailLabels => !(IsRoomyRail && IsRailCollapsed);
+
+    public double RailWidth => !IsRoomyRail ? 264 : IsRailCollapsed ? 76 : 288;
+
+    /// <summary>Comfortable rows; a long menu (many entries) gets slightly tighter rows so more of it fits before it scrolls.</summary>
+    public double RailItemHeight => Sections.Sum(x => x.Entries.Count) > 12 ? 38 : 42;
+
+    public double RailFontSize => IsRoomyRail ? 15 : 14;
+
+    public double RailIconSize => IsRoomyRail ? 20 : 16;
+
+    public bool ShowRailHint => ShowRailLabels && !IsRoomyRail;
+
+    public double RailHeadingFont => IsRoomyRail ? 12 : 11;
+
+    public System.Windows.Thickness RailMarkMargin => new(ShowRailLabels ? 20 : 25, 0, 0, 0);
+
+    public double RailGroupGap => IsRoomyRail ? 14 : 4;
+
+    public string RailToggleGlyph => IsRailCollapsed ? "\uE76C" : "\uE76B";
+
+    public string RailToggleTip => Loc.Instance[IsRailCollapsed ? "Rail.Expand" : "Rail.Collapse"];
+
+    [RelayCommand]
+    private void ToggleRail() => IsRailCollapsed = !IsRailCollapsed;
+
+    private void RefreshRail()
+    {
+        foreach (var name in new[] { nameof(IsRoomyRail), nameof(ShowRailLabels), nameof(RailWidth), nameof(RailItemHeight), nameof(RailFontSize), nameof(RailIconSize), nameof(RailGroupGap), nameof(RailHeadingFont), nameof(RailMarkMargin), nameof(ShowRailHint) })
+        {
+            OnPropertyChanged(name);
+        }
+    }
+
     [ObservableProperty]
     public partial ShellMode Mode { get; set; } = ShellMode.Connecting;
 
@@ -138,6 +224,9 @@ public sealed partial class ShellViewModel : ObservableObject
     public partial bool IsConnected { get; set; }
 
     public ObservableCollection<UnitChoice> UnitChoices { get; } = [];
+
+    /// <summary>Compact date for the header, in the chosen language.</summary>
+    public string TodayShort => DateTime.Now.ToString("ddd, dd MMM yyyy", Loc.Instance.Culture);
 
     public string UnitPath => Session.CurrentUnit is { } u ? Session.PathOf(u.Id) : Loc.Instance["Shell.NoUnit"];
 
@@ -248,6 +337,7 @@ public sealed partial class ShellViewModel : ObservableObject
             }
         }
 
+        RefreshRail();
         UpdateActiveEntry();
     }
 
@@ -424,6 +514,8 @@ public sealed partial class ShellViewModel : ObservableObject
 
         Navigator.Current?.OnLanguageChanged();
         OnPropertyChanged(nameof(UnitPath));
+        OnPropertyChanged(nameof(TodayShort));
+        OnPropertyChanged(nameof(RailToggleTip));
     }
 }
 

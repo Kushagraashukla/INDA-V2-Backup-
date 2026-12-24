@@ -265,6 +265,8 @@ public sealed class InventoryApi(ApiClient client)
 
     public Task<AmmunitionPortal> AmmunitionPortalAsync(Guid unitId, CancellationToken ct) => client.GetAsync<AmmunitionPortal>($"api/portals/ammunition?unitId={Id(unitId)}", ct);
 
+    public Task<SoldierSummary> SoldierSummaryAsync(Guid personId, CancellationToken ct) => client.GetAsync<SoldierSummary>($"api/soldiers/{Id(personId)}/summary", ct);
+
     public Task<IReadOnlyList<SoldierListItem>> PermanentIssueSoldiersAsync(Guid unitId, string? search, CancellationToken ct) =>
         client.GetAsync<IReadOnlyList<SoldierListItem>>($"api/permanent-issues/soldiers?unitId={Id(unitId)}&take=100" + (string.IsNullOrWhiteSpace(search) ? string.Empty : $"&search={Uri.EscapeDataString(search.Trim())}"), ct);
 

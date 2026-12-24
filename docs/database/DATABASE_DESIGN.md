@@ -468,6 +468,7 @@ Indexes: IX(`user_id`, `read_at`).
 | name | TEXT | NN | | e.g. "Arms", "Ammunition", "Ammunition – Training", "Ammunition – First line", "General stores" (examples; all configurable, PD-06) |
 | name_local | TEXT | — | | |
 | sort_order | INTEGER | NN | 0 | |
+| assignment_mode_code | TEXT | NN | 'EITHER' | `CK IN ('INDIVIDUAL','TEAM','EITHER')` — who items of this category may be issued to; a category that is `EITHER` takes the mode of its nearest ancestor that is not (approved change, migration `AddCategoryAssignmentMode`; enforced by `AssignmentService`, duty indents and permanent issues) |
 | is_active | INTEGER | NN | 1 | `CK IN (0,1)` |
 | row_version | INTEGER | NN | 1 | |
 

@@ -65,6 +65,8 @@ public sealed class PermanentIssueService(
                 Guard.Rule(postedIn is { } unit && unitIds.Contains(unit), "dmd.permanent.person_unit", $"{person.PersonnelNumber} is not posted in this unit.");
 
                 var itemType = Guard.Found(await inventory.FindItemTypeAsync(command.ItemTypeId, ct).ConfigureAwait(false), "Item type", command.ItemTypeId);
+                Guard.Rule(await AssignmentModeResolver.ResolveAsync(inventory, itemType.CategoryId, ct).ConfigureAwait(false) != AssignmentModes.Team,
+                    "asg.mode.team_only", $"{itemType.ItemCode} is issued to a team only, not to one person.");
                 Guard.Rule(itemType.IsActive, "dmd.line.item_inactive", $"{itemType.ItemCode} is not active.");
                 Guard.Rule(itemType.IsSerialized, "dmd.permanent.serialized_only", $"{itemType.ItemCode} is not serialized: a permanent issue reserves one serial of a serialized item.");
 

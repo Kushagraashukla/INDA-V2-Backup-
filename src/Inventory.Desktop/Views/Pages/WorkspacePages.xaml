@@ -6,22 +6,33 @@
                     xmlns:p="clr-namespace:Inventory.Desktop.ViewModels.Pages"
                     xmlns:i="clr-namespace:Inventory.Desktop.ViewModels.Infrastructure">
 
-  <!-- Large task button for the everyday jobs -->
+  <!-- Large task card: one clear action, generous target, visible hover / pressed / focus states -->
   <Style x:Key="TaskButton" TargetType="Button">
     <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual.Default}" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Card" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1"
-                  CornerRadius="6" Padding="18,16" Margin="0,0,12,12">
-            <ContentPresenter />
+                  CornerRadius="8" Padding="22,20" MinHeight="108" Margin="0,0,16,16">
+            <ContentPresenter VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
               <Setter TargetName="Card" Property="Background" Value="{DynamicResource Brush.PrimaryTint}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+              <Setter TargetName="Card" Property="BorderThickness" Value="3" />
+              <Setter TargetName="Card" Property="Padding" Value="20,18" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Card" Property="Background" Value="{DynamicResource Brush.Border}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Card" Property="Opacity" Value="0.5" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -29,234 +40,119 @@
     </Setter>
   </Style>
 
+  <DataTemplate x:Key="TaskCardTemplate" DataType="{x:Type p:TaskShortcut}">
+    <Button Style="{StaticResource TaskButton}" Command="{Binding DataContext.OpenTaskCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+            CommandParameter="{Binding}" AutomationProperties.Name="{Binding Label}" ToolTip="{Binding Tip}">
+      <DockPanel>
+        <Border DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="8" Background="{DynamicResource Brush.Primary}" VerticalAlignment="Center">
+          <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="26" Foreground="{DynamicResource Brush.TextOnPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel Margin="18,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Title}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+      </DockPanel>
+    </Button>
+  </DataTemplate>
+
+  <DataTemplate x:Key="MetricTemplate" DataType="{x:Type p:Metric}">
+    <c:MetricTile Margin="0,0,16,16" Label="{Binding Label}" Caption="{Binding Caption}" Value="{Binding Value}" Glyph="{Binding Glyph}" Tone="{Binding Tone}"
+                  Command="{Binding DataContext.OpenMetricCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                  AutomationProperties.Name="{Binding Label}" ToolTip="{Binding Tip}" />
+  </DataTemplate>
+
+  <DataTemplate x:Key="WorkRowTemplate" DataType="{x:Type p:WorkRow}">
+    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="20,14">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Content="{l:T Task.Open}" AutomationProperties.Name="{Binding What}" VerticalAlignment="Center" Margin="16,0,0,0"
+                ToolTip="{l:T Task.Open.Tooltip}"
+                Command="{Binding DataContext.OpenWorkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+        <StackPanel>
+          <TextBlock Text="{Binding What}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Style="{StaticResource Text.Caption}" Margin="0,3,0,0" TextWrapping="Wrap">
+            <Run Text="{Binding Where, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Status, Mode=OneWay}" />
+          </TextBlock>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </DataTemplate>
+
+  <DataTemplate x:Key="RecentRowTemplate" DataType="{x:Type p:RecentDocumentRow}">
+    <Button Style="{StaticResource Button.Subtle}" HorizontalContentAlignment="Stretch" Padding="20,10" Margin="0" Foreground="{DynamicResource Brush.Text}" FontWeight="Normal"
+            ToolTip="{l:T Workspace.Recent.Open}"
+            Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+      <DockPanel>
+        <c:StatusBadge DockPanel.Dock="Right" Status="{Binding Status}" Margin="12,0,0,0" />
+        <StackPanel>
+          <TextBlock Text="{Binding Kind, Converter={StaticResource KindText}}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Style="{StaticResource Text.Caption}">
+            <Run Text="{Binding Number, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding EffectiveAt, Converter={StaticResource LocalTime}, Mode=OneWay}" />
+          </TextBlock>
+        </StackPanel>
+      </DockPanel>
+    </Button>
+  </DataTemplate>
+
   <DataTemplate DataType="{x:Type p:WorkspaceViewModel}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="0,0,8,8">
-        <!-- Context line -->
-        <Border Style="{StaticResource Panel}" Padding="20,14" Margin="0,0,0,24">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Today}" Style="{StaticResource Text.Secondary}" HorizontalAlignment="Right" />
-            </StackPanel>
-            <StackPanel>
-              <TextBlock Text="{Binding Greeting}" Style="{StaticResource Text.Subtitle}" />
-              <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,2,0,0">
-                <Run Text="{l:T Workspace.WorkingIn}" /> <Run Text="{Binding UnitPath, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
-              </TextBlock>
-            </StackPanel>
-          </DockPanel>
-        </Border>
-
-        <!-- My tasks: from the API for the active profile; pending work, never history -->
-        <StackPanel Margin="0,0,0,24" Visibility="{Binding TasksAvailable, Converter={StaticResource BoolToVisible}}">
-          <TextBlock Text="{l:T Workspace.MyTasks}" Style="{StaticResource Text.Title}" Margin="0,0,0,4" />
-          <TextBlock Text="{l:T Workspace.MyTasks.Hint}" Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" />
-          <TextBlock Text="{l:T Workspace.MyTasks.None}" Style="{StaticResource Text.Secondary}" FontStyle="Italic"
-                     Visibility="{Binding WorkItems.Count, Converter={StaticResource EqualsToVisible}, ConverterParameter=0}" />
-          <Border Style="{StaticResource Panel.Flush}" Visibility="{Binding WorkItems.Count, Converter={StaticResource EqualsToCollapsed}, ConverterParameter=0}">
-            <ItemsControl ItemsSource="{Binding WorkItems}" Focusable="False" AutomationProperties.Name="{l:T Workspace.MyTasks}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="{x:Type p:WorkRow}">
-                  <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="20,10">
-                    <DockPanel>
-                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource Button.Primary}" Content="{l:T Task.Open}" AutomationProperties.Name="{Binding What}"
-                                Command="{Binding DataContext.OpenWorkCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
-                      </StackPanel>
-                      <StackPanel>
-                        <TextBlock Text="{Binding What}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <TextBlock Style="{StaticResource Text.Caption}" Margin="0,2,0,0">
-                          <Run Text="{Binding Where, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Status, Mode=OneWay}" />
-                        </TextBlock>
-                      </StackPanel>
-                    </DockPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </Border>
-        </StackPanel>
-
-        <!-- Start a task -->
-        <StackPanel Visibility="{Binding CanTransact, Converter={StaticResource BoolToVisible}}" Margin="0,0,0,12">
-          <TextBlock Text="{l:T Workspace.StartTask}" Style="{StaticResource Text.Title}" Margin="0,0,0,12" />
-          <ItemsControl ItemsSource="{Binding Tasks}" Focusable="False">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <UniformGrid Columns="4" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="{x:Type p:TaskShortcut}">
-                <Button Style="{StaticResource TaskButton}" Command="{Binding DataContext.OpenTaskCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Label}" ToolTip="{Binding Shortcut}">
-                  <DockPanel>
-                    <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="6" Background="{DynamicResource Brush.Primary}" VerticalAlignment="Top">
-                      <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="20" Foreground="{DynamicResource Brush.TextOnPrimary}" HorizontalAlignment="Center" />
-                    </Border>
-                    <StackPanel Margin="14,0,0,0">
-                      <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Subtitle}" />
-                      <TextBlock Text="{Binding Hint}" Style="{StaticResource Text.Caption}" Margin="0,4,0,0" />
-                    </StackPanel>
-                  </DockPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-
-        <!-- Needs attention -->
-        <TextBlock Text="{l:T Workspace.Attention}" Style="{StaticResource Text.Title}" Margin="0,0,0,4" />
-        <TextBlock Text="{l:T Workspace.Attention.Hint}" Style="{StaticResource Text.Secondary}" Margin="0,0,0,12" />
-        <ItemsControl ItemsSource="{Binding Metrics}" Focusable="False" Margin="0,0,0,24">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <UniformGrid Columns="3" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="{x:Type p:Metric}">
-              <c:MetricTile Margin="0,0,12,12" Label="{Binding Label}" Caption="{Binding Caption}" Value="{Binding Value}" Glyph="{Binding Glyph}" Tone="{Binding Tone}"
-                            Command="{Binding DataContext.OpenMetricCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
-                            AutomationProperties.Name="{Binding Label}" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
+        <!-- Home for every profile: tasks first, then pending work; figures and recent activity beside/below. Sections with nothing to show are hidden. -->
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="3*" />
-            <ColumnDefinition Width="24" />
-            <ColumnDefinition Width="2*" />
+            <ColumnDefinition Width="3*" MinWidth="420" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="2*" MinWidth="300" />
           </Grid.ColumnDefinitions>
 
           <StackPanel>
-            <!-- Where the unit's stock is right now -->
-            <Border Style="{StaticResource Panel}" Margin="0,0,0,24" Visibility="{Binding StockAvailable, Converter={StaticResource BoolToVisible}}">
-              <StackPanel>
-                <TextBlock Text="{l:T Workspace.Stock.Title}" Style="{StaticResource Text.Subtitle}" />
-                <TextBlock Text="{Binding StockSummary}" Style="{StaticResource Text.Secondary}" Margin="0,4,0,14" />
-                <!-- Legend: words, not colour alone -->
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                  <Rectangle Width="12" Height="12" Fill="{DynamicResource Brush.Primary}" Margin="0,0,6,0" />
-                  <TextBlock Text="{l:T Presence.IN_STORE}" Style="{StaticResource Text.Caption}" Margin="0,0,18,0" />
-                  <Rectangle Width="12" Height="12" Fill="{DynamicResource Brush.Brass}" Margin="0,0,6,0" />
-                  <TextBlock Text="{l:T Presence.OUT_ON_DUTY}" Style="{StaticResource Text.Caption}" Margin="0,0,18,0" />
-                  <Rectangle Width="12" Height="12" Fill="{DynamicResource Brush.Sage}" Margin="0,0,6,0" />
-                  <TextBlock Text="{l:T Presence.AWAY_FOR_MAINTENANCE}" Style="{StaticResource Text.Caption}" />
-                </StackPanel>
-                <ItemsControl ItemsSource="{Binding StockSplit}" Focusable="False">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type p:StockSplitRow}">
-                      <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="252" />
-                          <ColumnDefinition Width="150" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                          <TextBlock Text="{Binding Item}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                          <TextBlock Text="{Binding Code}" Style="{StaticResource Text.Caption}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Height="14">
-                          <Rectangle Width="{Binding InStoreWidth}" Fill="{DynamicResource Brush.Primary}" />
-                          <Rectangle Width="{Binding OutWidth}" Fill="{DynamicResource Brush.Brass}" />
-                          <Rectangle Width="{Binding AwayWidth}" Fill="{DynamicResource Brush.Sage}" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Style="{StaticResource Text.Figure}" VerticalAlignment="Center" HorizontalAlignment="Right">
-                          <Run Text="{Binding InStore, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" / " Foreground="{DynamicResource Brush.TextTertiary}" /><Run Text="{Binding OutOnDuty, Mode=OneWay}" /><Run Text=" / " Foreground="{DynamicResource Brush.TextTertiary}" /><Run Text="{Binding Away, Mode=OneWay}" />
-                        </TextBlock>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Button Style="{StaticResource Button.Subtle}" HorizontalAlignment="Left" Margin="-10,4,0,0" Content="{l:T Workspace.Stock.Open}"
-                        Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{x:Static i:PageKey.StockPosition}" />
-              </StackPanel>
-            </Border>
+            <TextBlock Text="{l:T Workspace.StartTask}" Style="{StaticResource Text.Title}" Margin="0,0,0,14" AutomationProperties.HeadingLevel="Level2"
+                       Visibility="{Binding HasTasks, Converter={StaticResource BoolToVisible}}" />
+            <ItemsControl ItemsSource="{Binding Tasks}" Focusable="False" ItemTemplate="{StaticResource TaskCardTemplate}" Margin="0,0,0,8">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
 
-            <!-- Recent records -->
-            <Border Style="{StaticResource Panel.Flush}" Visibility="{Binding CanSeeStock, Converter={StaticResource BoolToVisible}}">
-              <StackPanel>
-                <DockPanel Margin="20,16,20,10">
-                  <Button DockPanel.Dock="Right" Style="{StaticResource Button.Subtle}" Content="{l:T Workspace.Recent.All}"
-                          Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{x:Static i:PageKey.Transactions}" />
-                  <TextBlock Text="{l:T Workspace.Recent}" Style="{StaticResource Text.Subtitle}" VerticalAlignment="Center" />
-                </DockPanel>
-                <TextBlock Text="{l:T Workspace.Recent.None}" Style="{StaticResource Text.Secondary}" Margin="20,0,20,16"
-                           Visibility="{Binding Recent.Count, Converter={StaticResource EqualsToVisible}, ConverterParameter=0}" />
-                <ItemsControl ItemsSource="{Binding Recent}" Focusable="False" Margin="0,0,0,8">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type p:RecentDocumentRow}">
-                      <Button Style="{StaticResource Button.Subtle}" HorizontalContentAlignment="Stretch" Padding="20,8" Margin="0" Foreground="{DynamicResource Brush.Text}" FontWeight="Normal"
-                              Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
-                        <Grid>
-                          <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="Auto" />
-                          </Grid.ColumnDefinitions>
-                          <TextBlock Text="{Binding Number}" Style="{StaticResource Text.Reference}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="1" Text="{Binding Kind, Converter={StaticResource KindText}}" VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="2" Text="{Binding EffectiveAt, Converter={StaticResource LocalTime}}" Style="{StaticResource Text.Secondary}" VerticalAlignment="Center" />
-                          <c:StatusBadge Grid.Column="3" Status="{Binding Status}" />
-                        </Grid>
-                      </Button>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
+            <TextBlock Text="{l:T Workspace.Attention}" Style="{StaticResource Text.Title}" Margin="0,12,0,14" AutomationProperties.HeadingLevel="Level2"
+                       Visibility="{Binding HasMetrics, Converter={StaticResource BoolToVisible}}" />
+            <ItemsControl ItemsSource="{Binding Metrics}" Focusable="False" ItemTemplate="{StaticResource MetricTemplate}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
           </StackPanel>
 
           <StackPanel Grid.Column="2">
-            <!-- What this account can do here -->
-            <Border Style="{StaticResource Panel}" Margin="0,0,0,24">
+            <TextBlock Text="{l:T Workspace.MyTasks}" Style="{StaticResource Text.Title}" Margin="0,0,0,14" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,28">
               <StackPanel>
-                <TextBlock Text="{l:T Workspace.Access}" Style="{StaticResource Text.Subtitle}" />
-                <TextBlock Text="{l:T Workspace.Access.Hint}" Style="{StaticResource Text.Caption}" Margin="0,2,0,12" />
-                <ItemsControl ItemsSource="{Binding Access}" Focusable="False">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <DockPanel Margin="0,0,0,8">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="12" Foreground="{DynamicResource Brush.Success}" Margin="0,3,10,0" VerticalAlignment="Top" />
-                        <TextBlock Text="{Binding}" Style="{StaticResource Text.Body}" />
-                      </DockPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <TextBlock Text="{l:T Workspace.MyTasks.None}" Style="{StaticResource Text.Secondary}" Margin="20,18"
+                           Visibility="{Binding ShowNoPending, Converter={StaticResource BoolToVisible}}" />
+                <TextBlock Text="{l:T Workspace.MyTasks.Unavailable}" Style="{StaticResource Text.Secondary}" Margin="20,18" TextWrapping="Wrap"
+                           Visibility="{Binding PendingUnavailable, Converter={StaticResource BoolToVisible}}" />
+                <ItemsControl ItemsSource="{Binding WorkItems}" Focusable="False" ItemTemplate="{StaticResource WorkRowTemplate}" AutomationProperties.Name="{l:T Workspace.MyTasks}" />
               </StackPanel>
             </Border>
 
-            <!-- This session's activity -->
-            <Border Style="{StaticResource Panel}">
+            <DockPanel Margin="0,0,0,14">
+              <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="{l:T Workspace.Recent.All}" ToolTip="{l:T Workspace.Recent.All.Tooltip}"
+                      Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{x:Static i:PageKey.Transactions}" />
+              <TextBlock Text="{l:T Workspace.Recent}" Style="{StaticResource Text.Title}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+            </DockPanel>
+            <Border Style="{StaticResource Panel.Flush}">
               <StackPanel>
-                <TextBlock Text="{l:T Workspace.Activity}" Style="{StaticResource Text.Subtitle}" />
-                <TextBlock Text="{l:T Workspace.Activity.Hint}" Style="{StaticResource Text.Caption}" Margin="0,2,0,12" />
-                <TextBlock Text="{l:T Workspace.Activity.None}" Style="{StaticResource Text.Secondary}"
-                           Visibility="{Binding Activity.Count, Converter={StaticResource EqualsToVisible}, ConverterParameter=0}" />
-                <ItemsControl ItemsSource="{Binding Activity}" Focusable="False">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type i:ActivityEntry}">
-                      <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="16" />
-                          <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Ellipse Width="8" Height="8" Fill="{DynamicResource Brush.Brass}" VerticalAlignment="Top" Margin="0,6,0,0" HorizontalAlignment="Left" />
-                        <StackPanel Grid.Column="1">
-                          <TextBlock Text="{Binding Text}" Style="{StaticResource Text.Body}" />
-                          <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding At, StringFormat={}{0:HHmm} Hrs}" />
-                        </StackPanel>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <TextBlock Text="{l:T Workspace.Recent.None}" Style="{StaticResource Text.Secondary}" Margin="20,18"
+                           Visibility="{Binding Recent.Count, Converter={StaticResource EqualsToVisible}, ConverterParameter=0}" />
+                <ItemsControl ItemsSource="{Binding Recent}" Focusable="False" ItemTemplate="{StaticResource RecentRowTemplate}" />
               </StackPanel>
             </Border>
           </StackPanel>
         </Grid>
+
       </StackPanel>
     </ScrollViewer>
   </DataTemplate>

@@ -38,6 +38,9 @@ public sealed partial class UserSession : ObservableObject
 
     public bool Can(Capability capability) => Capabilities.Contains(capability);
 
+    /// <summary>The company-havildar profile: raises demands and indents but does not record stock.</summary>
+    public bool IsCompanyHavildar => !Can(Capability.RecordStock) && (Can(Capability.DemandRaise) || Can(Capability.DutyRaise));
+
     public void SetContext(UnitListItem? unit, IReadOnlySet<Capability> capabilities)
     {
         CurrentUnit = unit;

@@ -65,6 +65,8 @@ public sealed class Loc : INotifyPropertyChanged
         : _english.TryGetValue(key, out var fallback) ? fallback
         : $"[{key}]";
 
+    public bool Has(string key) => _current.ContainsKey(key) || _english.ContainsKey(key);
+
     public static IReadOnlyList<string> Languages { get; } = [English, Hindi];
 
     public void SetLanguage(string language)

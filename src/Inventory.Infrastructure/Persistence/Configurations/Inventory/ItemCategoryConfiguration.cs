@@ -18,6 +18,8 @@ internal sealed class ItemCategoryConfiguration : IEntityTypeConfiguration<ItemC
         builder.Property(e => e.Name).HasTextColumn("name");
         builder.Property(e => e.NameLocal).HasTextColumn("name_local");
         builder.Property(e => e.SortOrder).HasIntegerColumn("sort_order").HasDefaultValue(0).ValueGeneratedNever();
+        builder.Property(e => e.AssignmentModeCode).HasTextColumn("assignment_mode_code").HasDefaultValue(AssignmentModes.Either).ValueGeneratedNever();
+        builder.HasCheck("assignment_mode_code", "assignment_mode_code IN ('INDIVIDUAL','TEAM','EITHER')");
         builder.HasBooleanColumn(e => e.IsActive, "is_active", defaultValue: true);
         builder.HasRowVersion(e => e.RowVersion);
 

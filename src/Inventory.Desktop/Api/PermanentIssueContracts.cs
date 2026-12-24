@@ -27,6 +27,12 @@ public sealed record ReservableSerial(Guid SerializedItemId, string SerialNumber
 
 public sealed record SoldierListItem(Guid PersonId, string PersonnelNumber, string FullName, string? RankName, Guid UnitId, string UnitName, int ItemsOnCharge);
 
+public sealed record SoldierHeldItem(string ItemCode, string Nomenclature, string? SerialNumber, string? LotNumber, int Quantity);
+
+public sealed record SoldierSummary(
+    Guid PersonId, string PersonnelNumber, string FullName, string? RankName, string StatusCode, Guid UnitId, string UnitName, string UnitPath,
+    IReadOnlyList<SoldierHeldItem> ItemsOnCharge);
+
 public sealed record EntitlementPosition(string StatusCode, Guid? AuthorisedUnitId, int? Authorised, int Held, string? AuthorityReference);
 
 public sealed record ReservationView(Guid Id, Guid SerializedItemId, string SerialNumber, string StateCode, string? ReservedByName, DateTime ReservedAt, DateTime? ReleasedAt, string? ReleaseReason);

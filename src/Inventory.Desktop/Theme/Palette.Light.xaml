@@ -21,6 +21,9 @@
   <SolidColorBrush x:Key="Brush.TextOnPrimary" Color="#FFFFFF" />
 
   <!-- Primary: deep forest green -->
+  <SolidColorBrush x:Key="Brush.Print" Color="#1D5FB8" />
+  <SolidColorBrush x:Key="Brush.PrintHover" Color="#2C72CF" />
+  <SolidColorBrush x:Key="Brush.PrintPressed" Color="#154A93" />
   <SolidColorBrush x:Key="Brush.Primary" Color="#1F3D2C" />
   <SolidColorBrush x:Key="Brush.PrimaryHover" Color="#2B5039" />
   <SolidColorBrush x:Key="Brush.PrimaryPressed" Color="#152C1F" />

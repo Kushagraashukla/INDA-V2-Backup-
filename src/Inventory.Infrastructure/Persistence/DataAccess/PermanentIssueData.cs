@@ -132,7 +132,13 @@ internal sealed class PermanentIssueData(InventoryDbContext db, IClock clock, IA
 
     public async Task<PermanentIssueDetail?> DetailAsync(Guid demandId, CancellationToken cancellationToken)
     {
-        var p = await db.PermanentIssues.AsNoTracking().FirstOrDefaultAsync(x => x.DemandId == demandId, cancellationToken).ConfigureAwait(false);
+        // An approval request names the permanent issue by its own id, so either id is accepted.
+        var p = await db.PermanentIssues.AsNoTracking().FirstOrDefaultAsync(x => x.DemandId == demandId || x.Id == demandId, cancellationToken).ConfigureAwait(false);
+        if (p is not null)
+        {
+            demandId = p.DemandId;
+        }
+
         var d = await db.Demands.AsNoTracking().FirstOrDefaultAsync(x => x.Id == demandId, cancellationToken).ConfigureAwait(false);
         if (p is null || d is null)
         {
@@ -228,6 +234,49 @@ internal sealed class PermanentIssueData(InventoryDbContext db, IClock clock, IA
         return rows.DistinctBy(r => r.pe.Id).Select(r => new SoldierListItem(
             r.pe.Id, r.pe.PersonnelNumber, r.pe.FullName, r.pe.RankValueId is { } rk && ranks.TryGetValue(rk, out var rn) ? rn : null,
             r.un.Id, r.un.Name, held.GetValueOrDefault(r.pe.Id))).ToList();
+    }
+
+    public async Task<SoldierSummary?> GetSoldierSummaryAsync(Guid personId, CancellationToken cancellationToken)
+    {
+        var today = await administration.GetLocalTodayAsync(clock, cancellationToken).ConfigureAwait(false);
+        var row = await (from po in db.Postings.AsNoTracking()
+                         join pe in db.Persons.AsNoTracking() on po.PersonId equals pe.Id
+                         join un in db.Units.AsNoTracking() on po.UnitId equals un.Id
+                         where pe.Id == personId && po.FromDate <= today && (po.ToDate == null || po.ToDate >= today)
+                         orderby po.FromDate descending
+                         select new { pe, un }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            return null;
+        }
+
+        var rank = row.pe.RankValueId is { } rk
+            ? await db.LookupValues.AsNoTracking().Where(v => v.Id == rk).Select(v => v.Name).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
+            : null;
+        var path = new List<string> { row.un.Name };
+        var parent = row.un.ParentUnitId;
+        while (parent is { } pid && path.Count < 12)
+        {
+            var up = await db.Units.AsNoTracking().Where(u => u.Id == pid).Select(u => new { u.Name, u.ParentUnitId }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            if (up is null)
+            {
+                break;
+            }
+
+            path.Insert(0, up.Name);
+            parent = up.ParentUnitId;
+        }
+
+        var held = await (from h in db.Holdings.AsNoTracking()
+                          join i in db.ItemTypes.AsNoTracking() on h.ItemTypeId equals i.Id
+                          where h.AssignedPersonId == personId && h.Quantity > 0
+                          orderby i.Nomenclature
+                          select new SoldierHeldItem(
+                              i.ItemCode, i.Nomenclature,
+                              db.SerializedItems.Where(s => s.Id == h.SerializedItemId).Select(s => s.SerialNumber).FirstOrDefault(),
+                              db.Lots.Where(l => l.Id == h.LotId).Select(l => l.LotNumber).FirstOrDefault(),
+                              h.Quantity)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new SoldierSummary(row.pe.Id, row.pe.PersonnelNumber, row.pe.FullName, rank, row.pe.StatusCode, row.un.Id, row.un.Name, string.Join(" › ", path), held);
     }
 
     public async Task<IReadOnlyList<ApproverCandidate>> GetApproverCandidatesAsync(Guid unitId, DateOnly date, CancellationToken cancellationToken)

@@ -41,10 +41,27 @@ public sealed class CatalogueService(
             NameLocal = Guard.Optional(command.NameLocal),
             ParentCategoryId = command.ParentCategoryId,
             SortOrder = command.SortOrder,
+            AssignmentModeCode = ParseMode(command.AssignmentModeCode),
         };
         data.Add(category);
         await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return category.Id;
+    }
+
+    /// <summary>Changes who a category may be issued to (INDIVIDUAL, TEAM or EITHER). Applies to later issues only.</summary>
+    public async Task SetCategoryAssignmentModeAsync(Guid categoryId, string modeCode, CancellationToken cancellationToken)
+    {
+        await access.DemandInstallationWideAsync(PermissionCatalog.CatalogueManage, cancellationToken).ConfigureAwait(false);
+        var category = Guard.Found(await data.FindCategoryAsync(categoryId, cancellationToken).ConfigureAwait(false), "Category", categoryId);
+        category.AssignmentModeCode = ParseMode(modeCode);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string ParseMode(string? code)
+    {
+        var mode = string.IsNullOrWhiteSpace(code) ? AssignmentModes.Either : code.Trim().ToUpperInvariant();
+        Guard.Rule(AssignmentModes.All.Contains(mode), "inv.category.assignment_mode", "The assignment mode must be INDIVIDUAL, TEAM or EITHER.");
+        return mode;
     }
 
     /// <summary>Moves a category; refused if the new parent is the category itself or one of its descendants.</summary>

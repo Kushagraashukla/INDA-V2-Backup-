@@ -76,7 +76,7 @@ internal sealed class ListQueryData(InventoryDbContext db) : IListQueryData
 
     public async Task<IReadOnlyList<CategoryListItem>> CategoriesAsync(CancellationToken cancellationToken) =>
         await db.ItemCategories.AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.CategoryCode)
-            .Select(c => new CategoryListItem(c.Id, c.ParentCategoryId, c.CategoryCode, c.Name, c.SortOrder, c.IsActive)).ToListAsync(cancellationToken).ConfigureAwait(false);
+            .Select(c => new CategoryListItem(c.Id, c.ParentCategoryId, c.CategoryCode, c.Name, c.SortOrder, c.IsActive, c.AssignmentModeCode)).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task<Page<ItemTypeListItem>> ItemTypesAsync(ListFilter filter, PageRequest page, CancellationToken cancellationToken)
     {

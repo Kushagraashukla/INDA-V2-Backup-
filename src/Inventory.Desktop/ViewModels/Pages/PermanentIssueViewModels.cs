@@ -123,7 +123,7 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
 
     public override string? SubtitleKey => "Hav.Subtitle";
 
-    public IReadOnlyList<ItemTypeListItem> ItemTypes => Reference.ItemTypes.Where(i => i.IsActive && i.TrackingModeCode == "SERIALIZED").OrderBy(i => i.Nomenclature, StringComparer.CurrentCultureIgnoreCase).ToList();
+    public IReadOnlyList<ItemTypeListItem> ItemTypes => Reference.ItemTypes.Where(i => i.IsActive && i.TrackingModeCode == "SERIALIZED" && CategoryModes.Resolve(Reference.Categories, i.CategoryId) != "TEAM").OrderBy(i => i.Nomenclature, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     public ObservableCollection<SoldierListItem> Soldiers { get; } = [];
 
@@ -132,6 +132,50 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
     public ObservableCollection<IssueStageRow> History { get; } = [];
 
     public bool CanRaise => Session.Can(Capability.DemandRaise);
+
+    /// <summary>False: "My demands" (track); true: "+ New demand" (the form). One thing on the screen at a time.</summary>
+    [ObservableProperty]
+    public partial bool ShowNew { get; set; }
+
+    public bool ShowList => !ShowNew;
+
+    partial void OnShowNewChanged(bool value) => OnPropertyChanged(nameof(ShowList));
+
+    [RelayCommand]
+    private void OpenMode(string? mode)
+    {
+        ShowNew = mode == "new";
+        ClearFieldErrors();
+    }
+
+    [ObservableProperty]
+    public partial string? SoldierError { get; set; }
+
+    [ObservableProperty]
+    public partial string? ItemError { get; set; }
+
+    [ObservableProperty]
+    public partial string? PurposeError { get; set; }
+
+    [ObservableProperty]
+    public partial string? BasisError { get; set; }
+
+    private void ClearFieldErrors() => SoldierError = ItemError = PurposeError = BasisError = null;
+
+    partial void OnSelectedSoldierChanged(SoldierListItem? value)
+    {
+        SoldierError = null;
+        Preview.Select(value);
+    }
+
+    /// <summary>The chosen soldier as a stable record preview with an on-demand quick view.</summary>
+    public SoldierPreview Preview => field ??= new((id, ct) => Api.SoldierSummaryAsync(id, ct), () => SelectedSoldier = null);
+
+    partial void OnSelectedItemTypeChanged(ItemTypeListItem? value) => ItemError = null;
+
+    partial void OnPurposeChanged(string? value) => PurposeError = null;
+
+    partial void OnEntitlementBasisChanged(string? value) => BasisError = null;
 
     public bool CanWitness => Session.Can(Capability.HandoverWitness) && Selected?.Item is { HandoverStatusCode: "ACKNOWLEDGED", HandoverId: not null };
 
@@ -269,9 +313,13 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
     private async Task RaiseAsync(CancellationToken ct)
     {
         Problem = null;
-        if (SelectedSoldier is null || SelectedItemType is null || string.IsNullOrWhiteSpace(Purpose) || string.IsNullOrWhiteSpace(EntitlementBasis))
+        ClearFieldErrors();
+        SoldierError = SelectedSoldier is null ? L["Hav.Err.Soldier"] : null;
+        ItemError = SelectedItemType is null ? L["Hav.Err.Item"] : null;
+        PurposeError = string.IsNullOrWhiteSpace(Purpose) ? L["Hav.Err.Purpose"] : null;
+        BasisError = string.IsNullOrWhiteSpace(EntitlementBasis) ? L["Hav.Err.Basis"] : null;
+        if (SoldierError is not null || ItemError is not null || PurposeError is not null || BasisError is not null)
         {
-            Problem = L["Hav.Problem.Missing"];
             return;
         }
 
@@ -279,7 +327,7 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
         if (await RunActionAsync(async () =>
             {
                 created = await Api.CreatePermanentIssueAsync(
-                    new CreatePermanentIssue(UnitId, SelectedSoldier.PersonId, SelectedItemType.Id, Purpose.Trim(), EntitlementBasis.Trim(), RequiredBy is { } due ? DateOnly.FromDateTime(due) : null, string.IsNullOrWhiteSpace(Remarks) ? null : Remarks.Trim()), ct, _attempt);
+                    new CreatePermanentIssue(UnitId, SelectedSoldier!.PersonId, SelectedItemType!.Id, Purpose!.Trim(), EntitlementBasis!.Trim(), RequiredBy is { } due ? DateOnly.FromDateTime(due) : null, string.IsNullOrWhiteSpace(Remarks) ? null : Remarks.Trim()), ct, _attempt);
                 await Api.SubmitPermanentIssueAsync(created.DemandId, ct, _attempt + "-submit");
             }))
         {
@@ -287,7 +335,11 @@ public sealed partial class HavPortalViewModel(PageContext context) : PageViewMo
             _attempt = Guid.NewGuid().ToString("N");
             Purpose = EntitlementBasis = Remarks = null;
             RequiredBy = null;
+            SelectedSoldier = null;
+            SelectedItemType = null;
+            ShowNew = false;
             await LoadSafelyAsync(ct);
+            Selected = Items.FirstOrDefault(i => i.Item.DemandNumber == created.DemandNumber) ?? Selected;
         }
     }
 

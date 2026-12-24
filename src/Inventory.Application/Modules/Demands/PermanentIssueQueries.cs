@@ -65,6 +65,17 @@ public sealed class PermanentIssueQueries(
         return await data.GetSoldiersAsync(await UnitTreeAsync(unitId, cancellationToken).ConfigureAwait(false), search, Math.Clamp(take, 1, 200), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The quick view of one soldier for the people who pick soldiers (demand or duty-indent raisers) in the soldier's unit; it shows only
+    /// identity, unit and items on charge, never remarks, history or contact data.
+    /// </summary>
+    public async Task<SoldierSummary> SoldierSummaryAsync(Guid personId, CancellationToken cancellationToken)
+    {
+        var summary = Guard.Found(await data.GetSoldierSummaryAsync(personId, cancellationToken).ConfigureAwait(false), "Soldier", personId);
+        await RequireAnyAsync(summary.UnitId, [PermissionCatalog.DemandRaise, PermissionCatalog.DutyRaise], cancellationToken).ConfigureAwait(false);
+        return summary;
+    }
+
     public async Task<IReadOnlyList<DelegationListItem>> DelegationsAsync(Guid unitId, CancellationToken cancellationToken)
     {
         await RequireAnyAsync(unitId, [PermissionCatalog.RosterManage, PermissionCatalog.ApprovalDecide], cancellationToken).ConfigureAwait(false);

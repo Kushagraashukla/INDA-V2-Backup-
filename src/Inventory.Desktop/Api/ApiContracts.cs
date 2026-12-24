@@ -89,7 +89,7 @@ public sealed record RegisterPerson(string PersonnelNumber, string FullName, str
 public sealed record StartPosting(Guid PersonId, Guid UnitId, string PostingTypeCode, DateOnly FromDate, string? Remarks);
 
 // Catalogue and stock
-public sealed record CategoryListItem(Guid Id, Guid? ParentCategoryId, string CategoryCode, string Name, int SortOrder, bool IsActive);
+public sealed record CategoryListItem(Guid Id, Guid? ParentCategoryId, string CategoryCode, string Name, int SortOrder, bool IsActive, string AssignmentModeCode = "EITHER");
 
 public sealed record ItemTypeListItem(Guid Id, Guid CategoryId, string ItemCode, string Nomenclature, string TrackingModeCode, bool IsLotTracked, bool IsConsumable, bool IsControlled, bool IsActive);
 
@@ -328,7 +328,7 @@ public sealed record ApprovalRequestDetail(ApprovalRequestListItem Request, IRea
 
 public sealed record CreateReversal(Guid OriginalDocumentId, DateTime EffectiveAt, string Reason);
 
-public sealed record CreateItemCategory(string CategoryCode, string Name, string? NameLocal, Guid? ParentCategoryId, int SortOrder);
+public sealed record CreateItemCategory(string CategoryCode, string Name, string? NameLocal, Guid? ParentCategoryId, int SortOrder, string? AssignmentModeCode = null);
 
 public sealed record CreateItemType(Guid CategoryId, string ItemCode, string Nomenclature, string? NomenclatureLocal, string? PartNumber, string TrackingModeCode,
     bool IsLotTracked, bool IsConsumable, bool RequiresCaseReturn, Guid UnitOfMeasureValueId, bool IsControlled);

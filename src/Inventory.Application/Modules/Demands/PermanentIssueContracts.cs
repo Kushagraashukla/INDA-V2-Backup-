@@ -59,6 +59,14 @@ public sealed record ReservableSerial(Guid SerializedItemId, string SerialNumber
 
 public sealed record SoldierListItem(Guid PersonId, string PersonnelNumber, string FullName, string? RankName, Guid UnitId, string UnitName, int ItemsOnCharge);
 
+/// <summary>One item on a soldier's charge (a serial or a quantity), as shown in the soldier quick view.</summary>
+public sealed record SoldierHeldItem(string ItemCode, string Nomenclature, string? SerialNumber, string? LotNumber, int Quantity);
+
+/// <summary>The soldier quick view: identity, current unit and what is on the soldier's charge. Read-only; no remarks, history or personal data.</summary>
+public sealed record SoldierSummary(
+    Guid PersonId, string PersonnelNumber, string FullName, string? RankName, string StatusCode, Guid UnitId, string UnitName, string UnitPath,
+    IReadOnlyList<SoldierHeldItem> ItemsOnCharge);
+
 public sealed record DelegationListItem(
     Guid Id, Guid AbsentUserId, string AbsentName, Guid? DelegateUserId, string? DelegateName, Guid ScopeUnitId, DateOnly FromDate, DateOnly ToDate,
     string? Remarks, DateTime? CancelledAt);
@@ -151,6 +159,9 @@ public interface IPermanentIssueData
     Task<IReadOnlyList<ReservableSerial>> GetReservableSerialsAsync(Guid itemTypeId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SoldierListItem>> GetSoldiersAsync(IReadOnlyCollection<Guid> unitIds, string? search, int take, CancellationToken cancellationToken);
+
+    /// <summary>The quick view of a soldier posted to a unit today; null when the person has no current posting.</summary>
+    Task<SoldierSummary?> GetSoldierSummaryAsync(Guid personId, CancellationToken cancellationToken);
 
     /// <summary>Active users holding <c>apr.decide</c> through a grant covering the unit, with their role codes.</summary>
     Task<IReadOnlyList<ApproverCandidate>> GetApproverCandidatesAsync(Guid unitId, DateOnly date, CancellationToken cancellationToken);

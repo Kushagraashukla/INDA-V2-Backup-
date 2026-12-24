@@ -21,6 +21,16 @@ public sealed partial class MainWindow : Window
         SizeChanged += (_, _) => ApplyScale();
         _shell = shell;
         DataContext = shell;
+        // The rail width follows the view model (a ColumnDefinition cannot bind to the window that owns it).
+        void ApplyRailWidth() => RailColumn.Width = new GridLength(shell.RailWidth);
+        shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShellViewModel.RailWidth))
+            {
+                ApplyRailWidth();
+            }
+        };
+        ApplyRailWidth();
         shell.SignIn.PasswordCleared += (_, _) => PasswordBox.Clear();
         shell.ChangePassword.PasswordsCleared += (_, _) =>
         {

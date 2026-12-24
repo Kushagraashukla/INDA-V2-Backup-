@@ -44,7 +44,7 @@ public sealed record AppointmentListItem(Guid Id, Guid UnitId, string Appointmen
 /// <summary><see cref="RegistrationStatus"/> is the latest verification of the record (null when none was needed).</summary>
 public sealed record PersonListItem(Guid Id, string PersonnelNumber, string FullName, Guid? RankValueId, string StatusCode, Guid? PostedUnitId, string? RegistrationStatus = null);
 
-public sealed record CategoryListItem(Guid Id, Guid? ParentCategoryId, string CategoryCode, string Name, int SortOrder, bool IsActive);
+public sealed record CategoryListItem(Guid Id, Guid? ParentCategoryId, string CategoryCode, string Name, int SortOrder, bool IsActive, string AssignmentModeCode = "EITHER");
 
 public sealed record ItemTypeListItem(Guid Id, Guid CategoryId, string ItemCode, string Nomenclature, string TrackingModeCode, bool IsLotTracked, bool IsConsumable, bool IsControlled, bool IsActive);
 

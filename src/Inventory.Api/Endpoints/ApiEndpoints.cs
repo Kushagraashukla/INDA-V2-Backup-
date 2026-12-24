@@ -52,6 +52,7 @@ internal sealed record TeamMemberRequest(Guid PersonId, DateOnly FromDate);
 
 internal sealed record ClearFlagRequest(string ClearanceRemarks);
 
+internal sealed record SetAssignmentModeRequest(string ModeCode);
 internal sealed record MoveCategoryRequest(Guid? NewParentCategoryId);
 
 internal sealed record SerializedItemRequest(Guid ItemTypeId, string SerialNumber, string? Remarks, Guid? ReceivingUnitId = null);
@@ -326,6 +327,11 @@ internal static class ApiEndpoints
         var cat = api.MapGroup("/catalogue").WithTags("Catalogue");
         cat.MapGet("/categories", (ListQueries s, CancellationToken ct) => s.CategoriesAsync(ct));
         cat.MapPost("/categories", async (CreateItemCategory cmd, CatalogueService s, CancellationToken ct) => Id(await s.CreateCategoryAsync(cmd, ct).ConfigureAwait(false)));
+        cat.MapPost("/categories/{id:guid}/assignment-mode", async (Guid id, SetAssignmentModeRequest r, CatalogueService s, CancellationToken ct) =>
+        {
+            await s.SetCategoryAssignmentModeAsync(id, r.ModeCode, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
         cat.MapPost("/categories/{id:guid}/move", async (Guid id, MoveCategoryRequest r, CatalogueService s, CancellationToken ct) =>
         {
             await s.MoveCategoryAsync(id, r.NewParentCategoryId, ct).ConfigureAwait(false);
@@ -443,6 +449,7 @@ internal static class ApiEndpoints
         var perm = api.MapGroup("/permanent-issues").WithTags("Permanent issue (W1)");
         perm.MapGet("/", ([AsParameters] PermanentIssueListQuery q, PermanentIssueQueries s, CancellationToken ct) =>
             s.ListAsync(q.UnitId, q.Stage, q.Skip ?? 0, Math.Clamp(q.Take ?? 50, 1, 200), ct));
+        api.MapGet("/soldiers/{id:guid}/summary", (Guid id, PermanentIssueQueries s, CancellationToken ct) => s.SoldierSummaryAsync(id, ct)).WithTags("Soldiers");
         perm.MapGet("/soldiers", ([AsParameters] SoldierSearchQuery q, PermanentIssueQueries s, CancellationToken ct) =>
             s.SoldiersAsync(q.UnitId, q.Search, Math.Clamp(q.Take ?? 50, 1, 200), ct));
         perm.MapGet("/{id:guid}", (Guid id, PermanentIssueQueries s, CancellationToken ct) => s.DetailAsync(id, ct));

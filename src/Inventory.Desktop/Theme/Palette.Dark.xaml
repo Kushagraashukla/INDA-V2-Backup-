@@ -17,6 +17,9 @@
   <SolidColorBrush x:Key="Brush.TextDisabled" Color="#6A706A" />
   <SolidColorBrush x:Key="Brush.TextOnPrimary" Color="#FFFFFF" />
 
+  <SolidColorBrush x:Key="Brush.Print" Color="#2F6FC4" />
+  <SolidColorBrush x:Key="Brush.PrintHover" Color="#3F80D8" />
+  <SolidColorBrush x:Key="Brush.PrintPressed" Color="#255AA3" />
   <SolidColorBrush x:Key="Brush.Primary" Color="#3B6A4D" />
   <SolidColorBrush x:Key="Brush.PrimaryHover" Color="#467A5A" />
   <SolidColorBrush x:Key="Brush.PrimaryPressed" Color="#2F573F" />

@@ -66,7 +66,9 @@ public enum PageKey
 /// <summary>One entry of the left navigation. Visible when the account has any of <see cref="RequiresAny"/> (or always when empty).</summary>
 public sealed record NavItem(PageKey Key, string LabelKey, string Glyph, params Capability[] RequiresAny)
 {
-    public bool IsAvailable(UserSession session) => RequiresAny.Length == 0 || RequiresAny.Any(session.Can);
+    public bool IsAvailable(UserSession session) =>
+        // Appointment handover is not part of the company havildar's work (it appears for him only because he can view stock).
+        !(Key == PageKey.Handovers && session.IsCompanyHavildar) && (RequiresAny.Length == 0 || RequiresAny.Any(session.Can));
 }
 
 /// <summary>A task-oriented navigation group (not one entry per backend module; see INFORMATION_ARCHITECTURE.md).</summary>
@@ -82,16 +84,6 @@ public static class NavigationCatalog
         [
             new(PageKey.Workspace, "Nav.Workspace", Glyphs.Home),
         ]),
-        new("Nav.Group.Stock", Glyphs.Package,
-        [
-            new(PageKey.StockPosition, "Nav.StockPosition", Glyphs.Package, Stock),
-            new(PageKey.Receive, "Nav.Receive", Glyphs.Receive, Capability.RecordStock),
-            new(PageKey.Issue, "Nav.Issue", Glyphs.Issue, Capability.RecordStock),
-            new(PageKey.Return, "Nav.Return", Glyphs.Return, Capability.RecordStock),
-            new(PageKey.Replace, "Nav.Replace", Glyphs.Replace, Capability.RecordStock),
-            new(PageKey.Transactions, "Nav.Transactions", Glyphs.Document, Stock),
-            new(PageKey.Catalogue, "Nav.Catalogue", Glyphs.Library),
-        ]),
         new("Nav.Group.Demands", Glyphs.Checklist,
         [
             new(PageKey.Demands, "Nav.Demands", Glyphs.Checklist, Capability.DemandRaise, Capability.ApprovalDecide, Stock),
@@ -105,6 +97,16 @@ public static class NavigationCatalog
             new(PageKey.LeaveRoster, "Nav.LeaveRoster", Glyphs.Contact, Capability.RosterManage),
             new(PageKey.Dispatch, "Nav.Dispatch", Glyphs.Issue, Capability.RecordStock),
             new(PageKey.IncomingDispatches, "Nav.IncomingDispatches", Glyphs.Receive, Capability.RecordStock),
+        ]),
+        new("Nav.Group.Stock", Glyphs.Package,
+        [
+            new(PageKey.StockPosition, "Nav.StockPosition", Glyphs.Package, Stock),
+            new(PageKey.Receive, "Nav.Receive", Glyphs.Receive, Capability.RecordStock),
+            new(PageKey.Issue, "Nav.Issue", Glyphs.Issue, Capability.RecordStock),
+            new(PageKey.Return, "Nav.Return", Glyphs.Return, Capability.RecordStock),
+            new(PageKey.Replace, "Nav.Replace", Glyphs.Replace, Capability.RecordStock),
+            new(PageKey.Transactions, "Nav.Transactions", Glyphs.Document, Stock),
+            new(PageKey.Catalogue, "Nav.Catalogue", Glyphs.Library),
         ]),
         new("Nav.Group.People", Glyphs.People,
         [

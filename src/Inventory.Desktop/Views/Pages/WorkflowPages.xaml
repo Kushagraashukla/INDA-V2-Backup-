@@ -344,10 +344,16 @@
         <Border Style="{StaticResource Panel}" Margin="0,0,0,16">
           <StackPanel>
             <TextBlock Text="{l:T Issue.Section.Who}" Style="{StaticResource Text.Overline}" Margin="0,0,0,12" />
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding Teams.Count, Converter={StaticResource EqualsToCollapsed}, ConverterParameter=0}">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding ShowHolderSwitch, Converter={StaticResource BoolToVisible}}">
               <RadioButton Style="{StaticResource Segment}" GroupName="holder" Content="{l:T Issue.ToPerson}" IsChecked="{Binding IssueToTeam, Converter={StaticResource Not}}" />
               <RadioButton Style="{StaticResource Segment}" GroupName="holder" Content="{l:T Issue.ToTeam}" IsChecked="{Binding IssueToTeam}" />
             </StackPanel>
+            <TextBlock Text="{l:T Issue.Mode.Team}" Style="{StaticResource Text.Body}" Foreground="{DynamicResource Brush.Info}" Margin="0,0,0,12"
+                       Visibility="{Binding ShowTeamNote, Converter={StaticResource BoolToVisible}}" />
+            <TextBlock Text="{l:T Issue.Mode.Individual}" Style="{StaticResource Text.Body}" Foreground="{DynamicResource Brush.Info}" Margin="0,0,0,12"
+                       Visibility="{Binding ShowIndividualNote, Converter={StaticResource BoolToVisible}}" />
+            <TextBlock Text="{l:T Issue.NoTeams}" Style="{StaticResource Text.Body}" Foreground="{DynamicResource Brush.Warning}" Margin="0,0,0,12"
+                       Visibility="{Binding ShowNoTeams, Converter={StaticResource BoolToVisible}}" />
             <Grid Visibility="{Binding IssueToTeam, Converter={StaticResource BoolToVisible}}">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -360,6 +366,8 @@
                 <ComboBox ItemsSource="{Binding People}" SelectedItem="{Binding ResponsiblePerson}" DisplayMemberPath="FullName" Tag="{l:T Form.Choose}" AutomationProperties.Name="{l:T Issue.Field.Responsible}" />
               </c:FormField>
             </Grid>
+            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Soldier.Add}" Command="{Binding AddSoldierCommand}" HorizontalAlignment="Left" Margin="0,0,0,12"
+                    Visibility="{Binding CanAddSoldier, Converter={StaticResource BoolToVisible}}" />
             <TextBlock Text="{l:T Issue.NoPeople}" Style="{StaticResource Text.Body}" Foreground="{DynamicResource Brush.Warning}" Margin="0,0,0,12"
                        Visibility="{Binding CanPickPeople, Converter={StaticResource BoolToCollapsed}}" />
             <Grid>
@@ -416,6 +424,22 @@
               </StackPanel>
             </DockPanel>
             <ProgressBar IsIndeterminate="True" Visibility="{Binding IsLoadingStock, Converter={StaticResource BoolToVisible}}" />
+            <Grid Margin="20,0,20,12" Visibility="{Binding FromStore, Converter={StaticResource NullToVisible}}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <c:FormField Label="{l:T Issue.Cat.Root}" Margin="0,0,12,0">
+                <ComboBox ItemsSource="{Binding RootCategories}" SelectedItem="{Binding SelectedRoot}" DisplayMemberPath="Name" Tag="{l:T Issue.Cat.All}" AutomationProperties.Name="{l:T Issue.Cat.Root}" />
+              </c:FormField>
+              <c:FormField Grid.Column="1" Label="{l:T Issue.Cat.Sub}" Margin="0,0,12,0" Visibility="{Binding HasSubCategories, Converter={StaticResource BoolToVisible}}">
+                <ComboBox ItemsSource="{Binding SubCategories}" SelectedItem="{Binding SelectedSub}" DisplayMemberPath="Name" Tag="{l:T Issue.Cat.All}" AutomationProperties.Name="{l:T Issue.Cat.Sub}" />
+              </c:FormField>
+              <c:FormField Grid.Column="2" Label="{l:T Issue.Cat.Item}">
+                <ComboBox ItemsSource="{Binding ItemChoices}" SelectedItem="{Binding SelectedItem}" DisplayMemberPath="Nomenclature" Tag="{l:T Issue.Cat.All}" AutomationProperties.Name="{l:T Issue.Cat.Item}" />
+              </c:FormField>
+            </Grid>
             <TextBlock Text="{l:T Issue.ChooseStoreFirst}" Style="{StaticResource Text.Secondary}" Margin="20,8,20,20"
                        Visibility="{Binding FromStore, Converter={StaticResource NullToCollapsed}}" />
             <DataGrid ItemsSource="{Binding Available}" MaxHeight="420" IsReadOnly="False" SelectionUnit="Cell"

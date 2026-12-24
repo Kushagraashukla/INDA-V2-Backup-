@@ -2787,6 +2787,12 @@ namespace Inventory.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<string>("AssignmentModeCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("EITHER")
+                        .HasColumnName("assignment_mode_code");
+
                     b.Property<string>("CategoryCode")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -2833,6 +2839,8 @@ namespace Inventory.Infrastructure.Persistence.Migrations
 
                     b.ToTable("inv_item_category", null, t =>
                         {
+                            t.HasCheckConstraint("ck_inv_item_category_assignment_mode_code", "assignment_mode_code IN ('INDIVIDUAL','TEAM','EITHER')");
+
                             t.HasCheckConstraint("ck_inv_item_category_id_length", "length(id) = 36");
 
                             t.HasCheckConstraint("ck_inv_item_category_is_active", "is_active IN (0,1)");

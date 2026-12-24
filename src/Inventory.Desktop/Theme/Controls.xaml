@@ -162,6 +162,38 @@
     <Setter Property="Padding" Value="24,0" />
   </Style>
 
+  <!-- Print: always blue, with a printer icon, so every printout is easy to find (hover lightens, press darkens) -->
+  <Style x:Key="Button.Print" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+    <Setter Property="Background" Value="{DynamicResource Brush.Print}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Print}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="#FFFFFF" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="ContentTemplate">
+      <Setter.Value>
+        <DataTemplate>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE749;" Margin="0,0,8,0" />
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+          </StackPanel>
+        </DataTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="{DynamicResource Brush.PrintHover}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrintHover}" />
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True">
+        <Setter Property="Background" Value="{DynamicResource Brush.PrintPressed}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.PrintPressed}" />
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Opacity" Value="0.5" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
   <!-- Secondary: outlined; alternatives and navigation between steps -->
   <Style x:Key="Button.Secondary" TargetType="Button" BasedOn="{StaticResource Button.Base}">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
@@ -179,6 +211,20 @@
     </Style.Triggers>
   </Style>
   <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}" />
+
+  <!-- Tab: a section switch; the active one is filled -->
+  <Style x:Key="Button.Tab" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+    <Setter Property="MinHeight" Value="{StaticResource Size.ControlHeightLarge}" />
+    <Setter Property="Padding" Value="22,0" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+        <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Primary}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextOnPrimary}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
 
   <!-- Subtle: low-emphasis actions inside panels and tables -->
   <Style x:Key="Button.Subtle" TargetType="Button" BasedOn="{StaticResource Button.Base}">

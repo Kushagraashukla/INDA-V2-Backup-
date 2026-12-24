@@ -26,6 +26,8 @@ public sealed partial class Metric(string labelKey, string captionKey, string gl
 
     public string Caption => Localization.Loc.Instance[CaptionKey];
 
+    public string Tip => Localization.Loc.Instance.Has(LabelKey + ".Tip") ? Localization.Loc.Instance[LabelKey + ".Tip"] : Caption;
+
     [ObservableProperty]
     public partial string Value { get; set; } = "—";
 
@@ -42,16 +44,8 @@ public sealed record TaskShortcut(string LabelKey, string HintKey, string Glyph,
     public string Label => Localization.Loc.Instance[LabelKey];
 
     public string Hint => Localization.Loc.Instance[HintKey];
-}
 
-/// <summary>One item's split across in store / out on duty / away for maintenance (owned by the unit).</summary>
-public sealed record StockSplitRow(string Item, string Code, int InStore, int OutOnDuty, int Away, int Total, double MaxTotal)
-{
-    public double InStoreWidth => Total == 0 ? 0 : 240.0 * InStore / MaxTotal;
-
-    public double OutWidth => Total == 0 ? 0 : 240.0 * OutOnDuty / MaxTotal;
-
-    public double AwayWidth => Total == 0 ? 0 : 240.0 * Away / MaxTotal;
+    public string Tip => Localization.Loc.Instance.Has(LabelKey + ".Tip") ? Localization.Loc.Instance[LabelKey + ".Tip"] : Hint;
 }
 
 public sealed record RecentDocumentRow(Guid Id, string Number, string Kind, string Status, DateTime EffectiveAt, string Maker);
@@ -77,16 +71,15 @@ public sealed record WorkRow(WorkTask Task)
 }
 
 /// <summary>
-/// "My workspace": the everyday tasks first, then what needs attention in the working unit, the
-/// unit's stock split, recent records and this session's activity. Every figure comes from the API
-/// for the selected unit; sections the account may not read are not shown.
+/// "Home": the everyday tasks first, then the work waiting for the user, the figures of the working unit
+/// and the few latest records. Every figure comes from the API for the selected unit; sections the
+/// account may not read are not shown.
 /// </summary>
 public sealed partial class WorkspaceViewModel : PageViewModel
 {
     public WorkspaceViewModel(PageContext context)
         : base(context)
     {
-        Activity = context.Feed.Activity;
     }
 
     public override string TitleKey => "Nav.Workspace";
@@ -97,13 +90,7 @@ public sealed partial class WorkspaceViewModel : PageViewModel
 
     public ObservableCollection<Metric> Metrics { get; } = [];
 
-    public ObservableCollection<StockSplitRow> StockSplit { get; } = [];
-
     public ObservableCollection<RecentDocumentRow> Recent { get; } = [];
-
-    public ObservableCollection<ActivityEntry> Activity { get; }
-
-    public ObservableCollection<string> Access { get; } = [];
 
     /// <summary>Work waiting for this user (from the API), actionable items first.</summary>
     public ObservableCollection<WorkRow> WorkItems { get; } = [];
@@ -111,13 +98,21 @@ public sealed partial class WorkspaceViewModel : PageViewModel
     [ObservableProperty]
     public partial bool TasksAvailable { get; set; }
 
+    /// <summary>"No pending work" is said only when the API answered with an empty list, never when it failed.</summary>
     [ObservableProperty]
-    public partial string StockSummary { get; set; } = string.Empty;
+    public partial bool ShowNoPending { get; set; }
 
     [ObservableProperty]
-    public partial bool StockAvailable { get; set; }
+    public partial bool PendingUnavailable { get; set; }
 
     public bool CanTransact => Session.Can(Capability.RecordStock);
+
+    /// <summary>The company-havildar profile: raises demands and indents but does not record stock; gets his own tasks and figures.</summary>
+    private bool IsHavildar => Session.IsCompanyHavildar;
+
+    public bool HasTasks => Tasks.Count > 0;
+
+    public bool HasMetrics => Metrics.Count > 0;
 
     public bool CanSeeStock => Session.Can(Capability.StockView);
 
@@ -130,13 +125,12 @@ public sealed partial class WorkspaceViewModel : PageViewModel
     protected override async Task<bool> LoadAsync(CancellationToken ct)
     {
         BuildTasks();
-        BuildAccess();
         BuildMetrics();
+        OnPropertyChanged(nameof(HasMetrics));
         var work = Metrics.Select(m => LoadMetricAsync(m, ct)).ToList();
         work.Add(LoadWorkAsync(ct));
         if (Session.Can(Capability.StockView))
         {
-            work.Add(LoadStockAsync(ct));
             work.Add(LoadRecentAsync(ct));
         }
 
@@ -160,6 +154,9 @@ public sealed partial class WorkspaceViewModel : PageViewModel
         {
             TasksAvailable = false; // the list is shown only when the API answered; never a made-up "nothing to do"
         }
+
+        ShowNoPending = TasksAvailable && WorkItems.Count == 0;
+        PendingUnavailable = !TasksAvailable;
     }
 
     [RelayCommand]
@@ -178,8 +175,35 @@ public sealed partial class WorkspaceViewModel : PageViewModel
     private void BuildTasks()
     {
         Tasks.Clear();
+        if (IsHavildar)
+        {
+            if (Session.Can(Capability.DemandRaise))
+            {
+                Tasks.Add(new("Task.NewDemand", "Task.NewDemand.Hint", Glyphs.People, PageKey.HavPortal, string.Empty));
+            }
+
+            if (Session.Can(Capability.DutyRaise))
+            {
+                Tasks.Add(new("Task.DutyIndent", "Task.DutyIndent.Hint", Glyphs.Calendar, PageKey.DutyIndents, string.Empty));
+            }
+
+            if (Session.Can(Capability.IssueDesk) || Session.Can(Capability.HandoverWitness))
+            {
+                Tasks.Add(new("Task.Witness", "Task.Witness.Hint", Glyphs.Checklist, PageKey.IssueDesk, string.Empty));
+            }
+
+            if (Session.Can(Capability.StockView))
+            {
+                Tasks.Add(new("Task.CompanyStock", "Task.CompanyStock.Hint", Glyphs.Package, PageKey.StockPosition, string.Empty));
+            }
+
+            OnPropertyChanged(nameof(HasTasks));
+            return;
+        }
+
         if (!CanTransact)
         {
+            OnPropertyChanged(nameof(HasTasks));
             return;
         }
 
@@ -187,25 +211,29 @@ public sealed partial class WorkspaceViewModel : PageViewModel
         Tasks.Add(new("Nav.Issue", "Task.Issue.Hint", Glyphs.Issue, PageKey.Issue, "Ctrl+Shift+I"));
         Tasks.Add(new("Nav.Return", "Task.Return.Hint", Glyphs.Return, PageKey.Return, "Ctrl+Shift+T"));
         Tasks.Add(new("Nav.Replace", "Task.Replace.Hint", Glyphs.Replace, PageKey.Replace, "Ctrl+Shift+P"));
-    }
-
-    private void BuildAccess()
-    {
-        Access.Clear();
-        foreach (var capability in Enum.GetValues<Capability>().Where(Session.Can))
-        {
-            Access.Add(L[$"Access.{capability}"]);
-        }
-
-        if (Access.Count == 0)
-        {
-            Access.Add(L["Access.None"]);
-        }
+        OnPropertyChanged(nameof(HasTasks));
     }
 
     private void BuildMetrics()
     {
         Metrics.Clear();
+        if (IsHavildar)
+        {
+            if (Session.Can(Capability.DutyRaise))
+            {
+                Metrics.Add(new("Metric.ReturnsDue", "Metric.ReturnsDue.Caption", Glyphs.Return, PageKey.DutyIndents));
+                Metrics.Add(new("Metric.IndentsWaiting", "Metric.IndentsWaiting.Caption", Glyphs.Calendar, PageKey.DutyIndents) { AttentionTone = Tone.Info });
+                Metrics.Add(new("Metric.IndentsSentBack", "Metric.IndentsSentBack.Caption", Glyphs.Warning, PageKey.DutyIndents));
+            }
+
+            if (Session.Can(Capability.DemandRaise))
+            {
+                Metrics.Add(new("Metric.DemandsWaiting", "Metric.DemandsWaiting.Caption", Glyphs.People, PageKey.HavPortal) { AttentionTone = Tone.Info });
+            }
+
+            return;
+        }
+
         if (Session.Can(Capability.ApprovalDecide))
         {
             Metrics.Add(new("Metric.Approvals", "Metric.Approvals.Caption", Glyphs.Approve, PageKey.Approvals));
@@ -236,6 +264,10 @@ public sealed partial class WorkspaceViewModel : PageViewModel
         {
             var total = metric.LabelKey switch
             {
+                "Metric.ReturnsDue" => (await Api.DutyIssueLinesAsync(UnitId, "ISSUED,HANDED_OVER,RETURN_PREPARED", ct)).Count,
+                "Metric.IndentsWaiting" => (await Api.DutyIndentsAsync(UnitId, ct)).Count(i => i.StatusCode == "RAISED"),
+                "Metric.IndentsSentBack" => (await Api.DutyIndentsAsync(UnitId, ct)).Count(i => i.StatusCode is "RETURNED" or "REJECTED"),
+                "Metric.DemandsWaiting" => (await Api.PermanentIssuesAsync(UnitId, ct)).Count(p => p.WaitingForRoleCode is not null && p.DemandStatusCode is not ("REJECTED" or "CANCELLED")),
                 "Metric.Approvals" => (await Api.ApprovalsAsync(one with { Status = "PENDING" }, ct)).Total,
                 "Metric.Submitted" => (await Api.DocumentsAsync(one with { Status = "SUBMITTED" }, ct)).Total,
                 "Metric.Drafts" => (await Api.DocumentsAsync(one with { Status = "DRAFT" }, ct)).Total,
@@ -254,37 +286,11 @@ public sealed partial class WorkspaceViewModel : PageViewModel
         }
     }
 
-    private async Task LoadStockAsync(CancellationToken ct)
-    {
-        try
-        {
-            var lines = await Api.OwnedStockPositionAsync(UnitId, ct);
-            var top = lines.OrderByDescending(l => l.Total).Take(8).ToList();
-            var max = Math.Max(1, top.Count == 0 ? 1 : top.Max(l => l.Total));
-            StockSplit.Clear();
-            foreach (var l in top)
-            {
-                StockSplit.Add(new StockSplitRow(l.Nomenclature, l.ItemCode, l.InStore, l.OutOnDuty, l.AwayForMaintenance, l.Total, max));
-            }
-
-            StockSummary = L.Format("Workspace.Stock.Summary",
-                lines.Count.ToString("N0", L.Culture),
-                lines.Sum(l => l.InStore).ToString("N0", L.Culture),
-                lines.Sum(l => l.OutOnDuty).ToString("N0", L.Culture),
-                lines.Sum(l => l.AwayForMaintenance).ToString("N0", L.Culture));
-            StockAvailable = true;
-        }
-        catch (ApiException)
-        {
-            StockAvailable = false;
-        }
-    }
-
     private async Task LoadRecentAsync(CancellationToken ct)
     {
         try
         {
-            var page = await Api.DocumentsAsync(new ListQuery(Take: 8, Sort: "createdAt", Desc: true, UnitId: UnitId), ct);
+            var page = await Api.DocumentsAsync(new ListQuery(Take: 4, Sort: "createdAt", Desc: true, UnitId: UnitId), ct);
             Recent.Clear();
             foreach (var d in page.Items)
             {

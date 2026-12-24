@@ -665,6 +665,17 @@ public sealed partial class PersonnelViewModel(PageContext context)
 
     public bool CanRegister => Session.Can(Capability.PersonnelManage);
 
+    /// <summary>"Add soldier" links from other pages arrive with the parameter "register" and open the registration form directly.</summary>
+    public override Task OnNavigatedToAsync(object? parameter, CancellationToken ct)
+    {
+        if (parameter is "register" && CanRegister)
+        {
+            StartRegister();
+        }
+
+        return base.OnNavigatedToAsync(parameter, ct);
+    }
+
     public IReadOnlyList<LookupValueView> Ranks => Reference.LookupValues("RANK");
 
     [ObservableProperty]

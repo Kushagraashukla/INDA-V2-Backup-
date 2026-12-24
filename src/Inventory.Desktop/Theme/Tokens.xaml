@@ -9,9 +9,9 @@
   <FontFamily x:Key="Font.Mono">Cascadia Mono, Consolas, Segoe UI</FontFamily>
   <FontFamily x:Key="Font.Icons">Segoe MDL2 Assets</FontFamily>
 
-  <sys:Double x:Key="FontSize.Caption">12</sys:Double>
-  <sys:Double x:Key="FontSize.Body">14</sys:Double>
-  <sys:Double x:Key="FontSize.Subtitle">16</sys:Double>
+  <sys:Double x:Key="FontSize.Caption">13</sys:Double>
+  <sys:Double x:Key="FontSize.Body">15</sys:Double>
+  <sys:Double x:Key="FontSize.Subtitle">17</sys:Double>
   <sys:Double x:Key="FontSize.Title">20</sys:Double>
   <sys:Double x:Key="FontSize.PageTitle">26</sys:Double>
   <sys:Double x:Key="FontSize.Display">32</sys:Double>

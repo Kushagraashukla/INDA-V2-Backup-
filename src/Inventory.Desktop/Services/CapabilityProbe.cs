@@ -102,7 +102,9 @@ public sealed class CapabilityProbe(InventoryApi api)
     public static UnitListItem? ChooseInitialUnit(SessionProfile profile, IReadOnlyList<UnitListItem> units, Guid? lastUnitId)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        if (lastUnitId is { } last && units.FirstOrDefault(u => u.Id == last && u.IsActive) is { } remembered)
+        // The remembered unit is used only while the account still has a grant that covers it; otherwise sign-in would land
+        // on a unit where the user can do nothing (for example the battalion for a company havildar).
+        if (lastUnitId is { } last && units.FirstOrDefault(u => u.Id == last && u.IsActive) is { } remembered && IsCovered(profile, units, remembered.Id))
         {
             return remembered;
         }
@@ -110,6 +112,26 @@ public sealed class CapabilityProbe(InventoryApi api)
         var granted = profile.Grants.Select(g => g.ScopeUnitId).ToHashSet();
         var ordered = TopDown(units).Where(u => u.IsActive).ToList();
         return ordered.FirstOrDefault(u => granted.Contains(u.Id)) ?? ordered.FirstOrDefault();
+    }
+
+    private static bool IsCovered(SessionProfile profile, IReadOnlyList<UnitListItem> units, Guid unitId)
+    {
+        var parents = units.ToDictionary(u => u.Id, u => u.ParentUnitId);
+        foreach (var grant in profile.Grants)
+        {
+            Guid? current = unitId;
+            while (current is { } id)
+            {
+                if (id == grant.ScopeUnitId && (id == unitId || grant.IncludeSubunits))
+                {
+                    return true;
+                }
+
+                current = parents.TryGetValue(id, out var parent) ? parent : null;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Units in breadth-first order from the top of the hierarchy.</summary>

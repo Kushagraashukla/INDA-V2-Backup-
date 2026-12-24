@@ -13,8 +13,13 @@
         <StackPanel>
           <c:MessageBar Message="{Binding ActionMessage}" />
 
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,16" Visibility="{Binding CanRaise, Converter={StaticResource BoolToVisible}}">
+            <Button Style="{StaticResource Button.Tab}" Tag="{Binding ShowList}" Content="{l:T Hav.Tab.Mine}" Command="{Binding OpenModeCommand}" CommandParameter="list" Margin="0,0,8,0" />
+            <Button Style="{StaticResource Button.Tab}" Tag="{Binding ShowNew}" Content="{l:T Hav.Tab.New}" Command="{Binding OpenModeCommand}" CommandParameter="new" />
+          </StackPanel>
+
           <!-- Dashboard -->
-          <Border Style="{StaticResource Panel}" Margin="0,0,0,16" DataContext="{Binding Dashboard}">
+          <Border Style="{StaticResource Panel}" Margin="0,0,0,16" DataContext="{Binding Dashboard}" Visibility="{Binding DataContext.ShowList, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource BoolToVisible}}">
             <StackPanel Orientation="Horizontal">
               <StackPanel Margin="0,0,32,0"><TextBlock Text="{l:T Hav.Dash.Open}" Style="{StaticResource Text.Label}" /><TextBlock Text="{Binding Open}" Style="{StaticResource Text.Title}" /></StackPanel>
               <StackPanel Margin="0,0,32,0"><TextBlock Text="{l:T Hav.Dash.Returned}" Style="{StaticResource Text.Label}" /><TextBlock Text="{Binding ReturnedToHav}" Style="{StaticResource Text.Title}" /></StackPanel>
@@ -24,41 +29,65 @@
             </StackPanel>
           </Border>
 
-          <!-- Raise a named-soldier demand (step 1) -->
-          <Border Style="{StaticResource Panel}" Margin="0,0,0,16" Visibility="{Binding CanRaise, Converter={StaticResource BoolToVisible}}">
+          <!-- Raise a named-soldier demand: only shown on the "+ New demand" tab -->
+          <Border Style="{StaticResource Panel}" Margin="0,0,0,16" Visibility="{Binding ShowNew, Converter={StaticResource BoolToVisible}}">
             <StackPanel>
-              <TextBlock Text="{l:T Hav.Section.Raise}" Style="{StaticResource Text.Overline}" Margin="0,0,0,12" />
+              <TextBlock Text="{l:T Hav.Step1}" Style="{StaticResource Text.Subtitle}" Margin="0,0,0,8" />
               <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                 <TextBox Width="260" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{l:T Hav.Field.Search}" AutomationProperties.Name="{l:T Hav.Field.Search}" Margin="0,0,8,0">
                   <TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchSoldiersCommand}" /></TextBox.InputBindings>
                 </TextBox>
                 <Button Style="{StaticResource Button.Secondary}" Content="{l:T Common.Search}" Command="{Binding SearchSoldiersCommand}" />
               </StackPanel>
-              <DataGrid ItemsSource="{Binding Soldiers}" SelectedItem="{Binding SelectedSoldier}" MaxHeight="200" Margin="0,0,0,12" AutomationProperties.Name="{l:T Hav.Field.Soldier}">
+              <DataGrid ItemsSource="{Binding Soldiers}" SelectedItem="{Binding SelectedSoldier}" MaxHeight="190" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,4" AutomationProperties.Name="{l:T Hav.Field.Soldier}">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="{l:T Hav.Col.PersonnelNumber}" Binding="{Binding PersonnelNumber}" Width="140" />
                   <DataGridTextColumn Header="{l:T Column.Name}" Binding="{Binding FullName}" Width="2*" />
                   <DataGridTextColumn Header="{l:T Hav.Col.Rank}" Binding="{Binding RankName}" Width="*" />
+                  <DataGridTextColumn Header="{l:T Hav.Col.Unit}" Binding="{Binding UnitName}" Width="*" />
                   <DataGridTextColumn Header="{l:T Hav.Col.OnCharge}" Binding="{Binding ItemsOnCharge}" Width="100" />
                 </DataGrid.Columns>
               </DataGrid>
-              <c:FormField Label="{l:T Column.Item}" IsRequired="True" Margin="0,0,0,12">
-                <ComboBox ItemsSource="{Binding ItemTypes}" SelectedItem="{Binding SelectedItemType}" DisplayMemberPath="Nomenclature" AutomationProperties.Name="{l:T Column.Item}" />
-              </c:FormField>
-              <c:FormField Label="{l:T Demand.Field.Purpose}" IsRequired="True" Margin="0,0,0,12">
-                <TextBox Text="{Binding Purpose, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Demand.Field.Purpose}" />
-              </c:FormField>
-              <c:FormField Label="{l:T Hav.Field.Basis}" IsRequired="True" Margin="0,0,0,12">
-                <TextBox Text="{Binding EntitlementBasis, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Hav.Field.Basis}" />
-              </c:FormField>
-              <c:FormField Label="{l:T Hav.Field.RequiredBy}" Margin="0,0,0,12">
-                <DatePicker SelectedDate="{Binding RequiredBy}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="{l:T Hav.Field.RequiredBy}" />
-              </c:FormField>
+              <ContentControl Content="{Binding Preview}" Focusable="False" />
+              <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding SoldierError}" Foreground="{DynamicResource Brush.Danger}" FontWeight="SemiBold" Margin="0,0,0,8" />
+              <TextBlock Text="{l:T Hav.Step2}" Style="{StaticResource Text.Subtitle}" Margin="0,12,0,8" />
+              <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <c:FormField Label="{l:T Column.Item}" IsRequired="True" Error="{Binding ItemError}" Margin="0,0,16,12">
+                  <ComboBox ItemsSource="{Binding ItemTypes}" SelectedItem="{Binding SelectedItemType}" Tag="{l:T Form.Choose}" AutomationProperties.Name="{l:T Column.Item}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel>
+                          <TextBlock Text="{Binding Nomenclature}" />
+                          <TextBlock Text="{Binding ItemCode}" Style="{StaticResource Text.Caption}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </c:FormField>
+                <c:FormField Grid.Column="1" Label="{l:T Hav.Field.RequiredBy}" Margin="0,0,0,12">
+                  <DatePicker SelectedDate="{Binding RequiredBy}" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="{l:T Hav.Field.RequiredBy}" />
+                </c:FormField>
+                <c:FormField Grid.Row="1" Label="{l:T Demand.Field.Purpose}" IsRequired="True" Error="{Binding PurposeError}" Margin="0,0,16,12">
+                  <TextBox Text="{Binding Purpose, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Demand.Field.Purpose}" />
+                </c:FormField>
+                <c:FormField Grid.Row="1" Grid.Column="1" Label="{l:T Hav.Field.Basis}" IsRequired="True" Error="{Binding BasisError}" Margin="0,0,0,12">
+                  <TextBox Text="{Binding EntitlementBasis, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" AutomationProperties.Name="{l:T Hav.Field.Basis}" />
+                </c:FormField>
+              </Grid>
               <TextBlock c:UiBehaviors.RevealOnText="True" Text="{Binding Problem}" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,8" />
               <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Content="{l:T Hav.Raise}" Command="{Binding RaiseCommand}" />
             </StackPanel>
           </Border>
 
+          <StackPanel Visibility="{Binding ShowList, Converter={StaticResource BoolToVisible}}">
           <!-- Tracking, returned reasons, history, witness -->
           <TextBlock Text="{l:T Hav.Section.Track}" Style="{StaticResource Text.Overline}" Margin="0,0,0,8" />
           <Border Style="{StaticResource Panel.Flush}" Margin="0,0,0,16">
@@ -73,11 +102,11 @@
               </DataGrid.Columns>
             </DataGrid>
           </Border>
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
-            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.DemandForm}" Command="{Binding PrintCommand}" CommandParameter="demand-form" Margin="0,0,8,0" />
-            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.IssueOrder}" Command="{Binding PrintCommand}" CommandParameter="issue-order" Margin="0,0,8,0" IsEnabled="{Binding CanPrintOrder}" />
-            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.IssueVoucher}" Command="{Binding PrintCommand}" CommandParameter="issue-voucher" Margin="0,0,8,0" IsEnabled="{Binding CanPrintVoucher}" />
-            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.ChargeSheet}" Command="{Binding PrintCommand}" CommandParameter="charge-sheet" IsEnabled="{Binding CanPrintChargeSheet}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
+            <Button Style="{StaticResource Button.Print}" Content="{l:T Print.DemandForm}" Command="{Binding PrintCommand}" CommandParameter="demand-form" Margin="0,0,8,0" />
+            <Button Style="{StaticResource Button.Print}" Content="{l:T Print.IssueOrder}" Command="{Binding PrintCommand}" CommandParameter="issue-order" Margin="0,0,8,0" IsEnabled="{Binding CanPrintOrder}" />
+            <Button Style="{StaticResource Button.Print}" Content="{l:T Print.IssueVoucher}" Command="{Binding PrintCommand}" CommandParameter="issue-voucher" Margin="0,0,8,0" IsEnabled="{Binding CanPrintVoucher}" />
+            <Button Style="{StaticResource Button.Print}" Content="{l:T Print.ChargeSheet}" Command="{Binding PrintCommand}" CommandParameter="charge-sheet" IsEnabled="{Binding CanPrintChargeSheet}" />
           </StackPanel>
           <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
             <TextBlock Text="{Binding DetailSummary}" TextWrapping="Wrap" AutomationProperties.Name="{l:T Hav.Section.Detail}" />
@@ -111,6 +140,7 @@
               </DataGrid.Columns>
             </DataGrid>
           </Border>
+          </StackPanel>
         </StackPanel>
       </ScrollViewer>
     </c:StatePanel>
@@ -135,11 +165,11 @@
               </DataGrid.Columns>
             </DataGrid>
           </Border>
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
-            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.DemandForm}" Command="{Binding PrintCommand}" CommandParameter="demand-form" Margin="0,0,8,0" />
-            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.IssueOrder}" Command="{Binding PrintCommand}" CommandParameter="issue-order" Margin="0,0,8,0" IsEnabled="{Binding CanPrintOrder}" />
-            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.IssueVoucher}" Command="{Binding PrintCommand}" CommandParameter="issue-voucher" Margin="0,0,8,0" IsEnabled="{Binding CanPrintVoucher}" />
-            <Button Style="{StaticResource Button.Secondary}" Content="{l:T Print.ChargeSheet}" Command="{Binding PrintCommand}" CommandParameter="charge-sheet" IsEnabled="{Binding CanPrintChargeSheet}" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
+            <Button Style="{StaticResource Button.Print}" Content="{l:T Print.DemandForm}" Command="{Binding PrintCommand}" CommandParameter="demand-form" Margin="0,0,8,0" />
+            <Button Style="{StaticResource Button.Print}" Content="{l:T Print.IssueOrder}" Command="{Binding PrintCommand}" CommandParameter="issue-order" Margin="0,0,8,0" IsEnabled="{Binding CanPrintOrder}" />
+            <Button Style="{StaticResource Button.Print}" Content="{l:T Print.IssueVoucher}" Command="{Binding PrintCommand}" CommandParameter="issue-voucher" Margin="0,0,8,0" IsEnabled="{Binding CanPrintVoucher}" />
+            <Button Style="{StaticResource Button.Print}" Content="{l:T Print.ChargeSheet}" Command="{Binding PrintCommand}" CommandParameter="charge-sheet" IsEnabled="{Binding CanPrintChargeSheet}" />
           </StackPanel>
           <Border Style="{StaticResource Panel}" Margin="0,0,0,12" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisible}}">
             <TextBlock Text="{Binding DetailSummary}" TextWrapping="Wrap" AutomationProperties.Name="{l:T Hav.Section.Detail}" />

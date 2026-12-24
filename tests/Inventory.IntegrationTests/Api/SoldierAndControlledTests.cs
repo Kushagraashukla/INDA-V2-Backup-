@@ -86,6 +86,41 @@ public sealed class SoldierAndControlledTests
     }
 
     [Fact]
+    public async Task The_soldier_quick_view_shows_identity_unit_and_charge_only_to_the_raisers_of_that_unit()
+    {
+        await using var api = await Api.CreateAsync();
+        var w = api.World;
+        _ = api.Factory.CreateClient();
+        await GrantSeededProfileAsync(w, "nco", "COY_NCO", w.Core.AlphaCompany.Id);
+        await GrantSeededProfileAsync(w, "hav", "SUBUNIT_HAVILDAR", w.Core.AlphaCompany.Id);
+        await GrantSeededProfileAsync(w, "jco", "COY_JCO", w.Core.AlphaCompany.Id);
+        await GrantSeededProfileAsync(w, "cdr", "COY_COMMANDER", w.Core.AlphaCompany.Id);
+        using var nco = await api.SignInAsync("nco");
+        using var hav = await api.SignInAsync("hav");
+        var created = await OkAsync(nco.PostAsJsonAsync("/api/soldiers", new { unitId = w.Core.AlphaCompany.Id, personnelNumber = "SLD-QV1", fullName = "Quick View Soldier" }, Ct));
+        var personId = created.GetProperty("personId").GetGuid();
+        var requestId = created.GetProperty("approvalRequestId").GetGuid();
+
+        var summary = await OkAsync(hav.GetAsync($"/api/soldiers/{personId}/summary", Ct));
+        Assert.Equal("SLD-QV1", summary.GetProperty("personnelNumber").GetString());
+        Assert.Equal(w.Core.AlphaCompany.Id, summary.GetProperty("unitId").GetGuid());
+        Assert.EndsWith(w.Core.AlphaCompany.Name, summary.GetProperty("unitPath").GetString());
+        Assert.Equal(0, summary.GetProperty("itemsOnCharge").GetArrayLength());
+        Assert.False(summary.TryGetProperty("remarks", out _)); // the quick view never carries remarks or history
+
+        using var jco = await api.SignInAsync("jco");
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(jco.GetAsync($"/api/soldiers/{personId}/summary", Ct))); // no demand/duty-raise permission
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(hav.GetAsync($"/api/soldiers/{Guid.NewGuid()}/summary", Ct)));
+
+        using var cdr = await api.SignInAsync("cdr");
+        await OkAsync(jco.PostAsJsonAsync($"/api/approvals/{requestId}/decision", new { approve = true }, Ct));
+        await OkAsync(cdr.PostAsJsonAsync($"/api/approvals/{requestId}/decision", new { approve = true }, Ct));
+        using var admin = await api.SignInAsync("admin");
+        Assert.Equal(HttpStatusCode.NoContent, await StatusAsync(admin.PostAsJsonAsync($"/api/soldiers/{personId}/transfer", new { unitId = w.Core.BravoCompany.Id }, Ct)));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusAsync(hav.GetAsync($"/api/soldiers/{personId}/summary", Ct))); // now in another company
+    }
+
+    [Fact]
     public async Task A_soldier_is_verified_before_being_on_strength_then_edited_transferred_and_kept_when_deactivated()
     {
         await using var api = await Api.CreateAsync();
