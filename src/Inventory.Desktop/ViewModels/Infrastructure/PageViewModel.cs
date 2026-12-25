@@ -61,6 +61,9 @@ public abstract partial class PageViewModel(PageContext context) : ObservableObj
 
     public PageKey Key { get; internal set; }
 
+    /// <summary>The parameter this page was opened with, kept so Back can reopen the same record.</summary>
+    internal object? NavigationParameter { get; set; }
+
     public string Title => L[TitleKey];
 
     public string GroupTitle => L[GroupKey];

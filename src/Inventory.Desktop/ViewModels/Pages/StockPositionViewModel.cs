@@ -30,7 +30,11 @@ public sealed record HoldingRow(
     string Presence,
     string Custodian,
     string AssignedTo,
-    int Quantity);
+    int Quantity,
+    Guid? WeaponId = null)
+{
+    public bool IsWeapon => WeaponId is not null;
+}
 
 /// <summary>
 /// Current stock position from the holdings projection, either by store (where items are kept) or
@@ -144,13 +148,14 @@ public sealed partial class StockPositionViewModel(PageContext context) : PageVi
         foreach (var h in _holdings.Where(h => h.ItemTypeId == value.ItemTypeId).OrderBy(h => h.SerialNumber ?? h.LotNumber, StringComparer.OrdinalIgnoreCase))
         {
             Holdings.Add(new HoldingRow(
-                h.SerialNumber ?? h.LotNumber ?? L["Stock.Bulk"],
+                h.SerialNumber is null ? h.LotNumber ?? L["Stock.Bulk"] : h.AssetId is null ? h.SerialNumber : $"{h.AssetId} · {h.SerialNumber}",
                 Reference.UnitName(h.OwnerUnitId),
                 Reference.StoreName(h.StoreId),
                 h.PresenceCode,
                 h.CustodianPersonId is { } p ? Reference.PersonName(p) : h.CustodianAppointmentId is { } a ? Reference.AppointmentName(a) : "—",
                 h.AssignedPersonId is { } ap ? Reference.PersonName(ap) : h.AssignedTeamId is { } t ? L.Format("Stock.Team", ReferenceData.Short(t)) : "—",
-                h.Quantity));
+                h.Quantity,
+                h.SerializedItemId));
         }
     }
 
@@ -165,6 +170,9 @@ public sealed partial class StockPositionViewModel(PageContext context) : PageVi
             Rows.Add(row);
         }
     }
+
+    [RelayCommand]
+    private Task OpenWeaponAsync(HoldingRow? row) => row?.WeaponId is { } id ? NavigateAsync(PageKey.Weapon, id) : Task.CompletedTask;
 
     [RelayCommand]
     private Task ReceiveAsync() => NavigateAsync(PageKey.Receive);

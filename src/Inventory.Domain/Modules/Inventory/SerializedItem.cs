@@ -21,6 +21,18 @@ public sealed class SerializedItem
 
     public string? Remarks { get; set; }
 
+    /// <summary>
+    /// System-generated permanent Asset ID (<c>RFL/INS/000001</c>): the item type's <see cref="ItemType.AssetPrefix"/> plus a six-digit
+    /// sequence. Assigned once by the backend, never changed (database trigger) and never reused. Null until the type has a prefix.
+    /// </summary>
+    public string? AssetId { get; set; }
+
+    /// <summary>Cleaning/handling (CHC) number as marked on the item; optional, unique within the item type. Not the Asset ID.</summary>
+    public string? ChcNumber { get; set; }
+
+    /// <summary>Manufacturer's serial number as marked by the maker; optional. Not the Asset ID and not <see cref="SerialNumber"/>.</summary>
+    public string? ManufacturerSerial { get; set; }
+
     /// <summary>Optimistic-concurrency token, incremented on every update.</summary>
     public long RowVersion { get; set; } = 1;
 }

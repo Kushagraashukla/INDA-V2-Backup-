@@ -61,6 +61,13 @@ public enum PageKey
     IncomingDispatches,
     Person,
     MyCharge,
+    Weapons,
+    Weapon,
+    Receipts,
+    Receipt,
+    ReceiptNew,
+    ReceiptBoard,
+    ReceiptVoucher,
 }
 
 /// <summary>One entry of the left navigation. Visible when the account has any of <see cref="RequiresAny"/> (or always when empty).</summary>
@@ -101,6 +108,8 @@ public static class NavigationCatalog
         new("Nav.Group.Stock", Glyphs.Package,
         [
             new(PageKey.StockPosition, "Nav.StockPosition", Glyphs.Package, Stock),
+            new(PageKey.Weapons, "Nav.Weapons", Glyphs.Package, Stock),
+            new(PageKey.Receipts, "Nav.Receipts", Glyphs.Receive, Stock),
             new(PageKey.Receive, "Nav.Receive", Glyphs.Receive, Capability.RecordStock),
             new(PageKey.Issue, "Nav.Issue", Glyphs.Issue, Capability.RecordStock),
             new(PageKey.Return, "Nav.Return", Glyphs.Return, Capability.RecordStock),
@@ -150,6 +159,7 @@ public static class NavigationCatalog
             new(PageKey.AppointmentRoles, "Nav.AppointmentRoles", Glyphs.Permissions, Capability.RoleManage),
             new(PageKey.Periods, "Nav.Periods", Glyphs.Calendar, Capability.PeriodManage),
             new(PageKey.ApprovalRules, "Nav.ApprovalRules", Glyphs.Approve, Capability.ApprovalRuleManage),
+            new(PageKey.ReceiptBoard, "Nav.ReceiptBoard", Glyphs.People, Capability.SettingsManage),
             new(PageKey.Settings, "Nav.Settings", Glyphs.Settings, Capability.SettingsManage),
             new(PageKey.Backups, "Nav.Backups", Glyphs.Backup, Capability.BackupRestore),
         ]),
@@ -220,7 +230,7 @@ public sealed partial class Navigator(Func<PageKey, PageViewModel> createPage, U
 
         if (addToHistory && Current is not null)
         {
-            _history.Push((Current.Key, null));
+            _history.Push((Current.Key, Current.NavigationParameter));
         }
 
         if (_loading is not null)
@@ -232,6 +242,7 @@ public sealed partial class Navigator(Func<PageKey, PageViewModel> createPage, U
         _loading = new CancellationTokenSource();
         var page = createPage(key);
         page.Key = key;
+        page.NavigationParameter = parameter;
         Current = page;
         OnPropertyChanged(nameof(CanGoBack));
         await page.OnNavigatedToAsync(parameter, _loading.Token);

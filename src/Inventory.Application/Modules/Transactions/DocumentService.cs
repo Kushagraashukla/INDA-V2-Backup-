@@ -230,6 +230,80 @@ public sealed class DocumentService(
             },
             cancellationToken);
 
+    /// <summary>Replaces the lines of a draft without checking permissions: the caller (the receipt voucher) authorizes and runs it in a write transaction.</summary>
+    public async Task ReplaceDraftLinesCoreAsync(Guid documentId, IReadOnlyList<DocumentLineInput> lines, CancellationToken cancellationToken)
+    {
+        var document = Guard.Found(await data.FindDocumentAsync(documentId, cancellationToken).ConfigureAwait(false), "Document", documentId);
+        Guard.Rule(document.IsEditable, "trx.document.not_draft", "Only a draft document can be changed.");
+        foreach (var line in await data.GetLinesAsync(documentId, cancellationToken).ConfigureAwait(false))
+        {
+            data.Remove(line);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await AddLinesAsync(document, lines, cancellationToken).ConfigureAwait(false);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Cancels a draft without checking permissions (the caller authorizes; used when a receipt is cancelled). Already cancelled drafts are left alone.</summary>
+    public async Task CancelDraftCoreAsync(Guid documentId, string reason, CancellationToken cancellationToken)
+    {
+        var document = Guard.Found(await data.FindDocumentAsync(documentId, cancellationToken).ConfigureAwait(false), "Document", documentId);
+        if (document.StatusCode == DocumentStatuses.Cancelled)
+        {
+            return;
+        }
+
+        Guard.Rule(document.IsEditable, "trx.document.not_draft", "Only a draft document can be cancelled.");
+        document.StatusCode = DocumentStatuses.Cancelled;
+        document.Remarks = document.Remarks is null ? $"Cancelled: {reason}" : $"{document.Remarks} | Cancelled: {reason}";
+        foreach (var handler in handlers)
+        {
+            await handler.OnCancelledAsync(document, cancellationToken).ConfigureAwait(false);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Shrinks a draft to what was accepted, without checking permissions (the caller authorizes): lines not in <paramref name="keep"/> are removed;
+    /// listed lines get the given (smaller or equal) quantity.
+    /// </summary>
+    public async Task TrimDraftLinesCoreAsync(Guid documentId, IReadOnlyDictionary<Guid, int> keep, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(keep);
+        var document = Guard.Found(await data.FindDocumentAsync(documentId, cancellationToken).ConfigureAwait(false), "Document", documentId);
+        Guard.Rule(document.IsEditable, "trx.document.not_draft", "Only a draft document can be changed.");
+        foreach (var line in await data.GetLinesAsync(documentId, cancellationToken).ConfigureAwait(false))
+        {
+            if (!keep.TryGetValue(line.Id, out var quantity))
+            {
+                data.Remove(line);
+            }
+            else
+            {
+                Guard.Rule(quantity > 0 && quantity <= line.Quantity, "trx.document.trim", "A line can only be reduced.");
+                line.Quantity = quantity;
+            }
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Posts a draft without the generic maker/approval route (the caller authorizes and runs it in a write transaction): used when the
+    /// Quartermaster accepts a receipt on the receiving board's signed certificate. Validation, the ammunition-account rule and the posting itself are the ordinary ones.
+    /// </summary>
+    public async Task PostDraftCoreAsync(Guid documentId, Guid postedByUserId, CancellationToken cancellationToken)
+    {
+        var document = Guard.Found(await data.FindDocumentAsync(documentId, cancellationToken).ConfigureAwait(false), "Document", documentId);
+        Guard.Rule(document.StatusCode == DocumentStatuses.Draft, "trx.document.not_draft", "Only a draft document can be posted.");
+        await CheckAmmunitionAccountAsync(document, cancellationToken).ConfigureAwait(false);
+        await engine.ValidateAsync(document, cancellationToken).ConfigureAwait(false);
+        document.SubmittedAt = clock.UtcNow;
+        await engine.PostAsync(document, postedByUserId, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Submits a draft: it is validated against current stock; when no approval applies it is posted
     /// at once by the maker (who then needs the post permission), otherwise an approval request is created.

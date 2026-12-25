@@ -11,6 +11,7 @@ using Inventory.Application.Modules.Maintenance;
 using Inventory.Application.Modules.Organization;
 using Inventory.Application.Modules.Personnel;
 using Inventory.Application.Modules.Registration;
+using Inventory.Application.Modules.Receipts;
 using Inventory.Application.Modules.Reconciliation;
 using Inventory.Application.Modules.Reporting;
 using Inventory.Application.Modules.Transactions;
@@ -55,7 +56,11 @@ internal sealed record ClearFlagRequest(string ClearanceRemarks);
 internal sealed record SetAssignmentModeRequest(string ModeCode);
 internal sealed record MoveCategoryRequest(Guid? NewParentCategoryId);
 
-internal sealed record SerializedItemRequest(Guid ItemTypeId, string SerialNumber, string? Remarks, Guid? ReceivingUnitId = null);
+internal sealed record ReceiptReasonRequest(string Reason);
+
+internal sealed record ReceiptParticipateRequest(string? Remarks);
+
+internal sealed record SerializedItemRequest(Guid ItemTypeId, string SerialNumber, string? Remarks, Guid? ReceivingUnitId = null, string? ChcNumber = null, string? ManufacturerSerial = null);
 
 internal sealed record IdentifierRequest(Guid IdentifierTypeValueId, string IdentifierValue);
 
@@ -339,7 +344,18 @@ internal static class ApiEndpoints
         });
         cat.MapGet("/item-types", ([AsParameters] ListQuery q, ListQueries s, CancellationToken ct) => s.ItemTypesAsync(q.Filter, q.Page, ct));
         cat.MapPost("/item-types", async (CreateItemType cmd, CatalogueService s, CancellationToken ct) => Id(await s.CreateItemTypeAsync(cmd, ct).ConfigureAwait(false)));
-        cat.MapPost("/serialized-items", async (SerializedItemRequest r, CatalogueService s, CancellationToken ct) => Id(await s.RegisterSerializedItemAsync(r.ItemTypeId, r.SerialNumber, r.Remarks, ct, r.ReceivingUnitId).ConfigureAwait(false)));
+        cat.MapPost("/serialized-items", async (SerializedItemRequest r, CatalogueService s, CancellationToken ct) => Id(await s.RegisterSerializedItemAsync(r.ItemTypeId, r.SerialNumber, r.Remarks, ct, r.ReceivingUnitId, r.ChcNumber, r.ManufacturerSerial).ConfigureAwait(false)));
+        cat.MapPost("/item-types/{id:guid}/asset-prefix", (Guid id, SetAssetPrefix r, CatalogueService s, CancellationToken ct) => s.SetAssetPrefixAsync(id, r.Prefix, ct));
+        cat.MapPost("/item-types/{id:guid}/details", async (Guid id, UpdateItemTypeDetails r, CatalogueService s, CancellationToken ct) =>
+        {
+            await s.UpdateItemTypeDetailsAsync(id, r, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        cat.MapPost("/serialized-items/{id:guid}/identification", async (Guid id, UpdateItemIdentification r, CatalogueService s, CancellationToken ct) =>
+        {
+            await s.UpdateItemIdentificationAsync(id, r, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
         cat.MapPost("/serialized-items/{id:guid}/identifiers", async (Guid id, IdentifierRequest r, CatalogueService s, CancellationToken ct) =>
             Id(await s.AddIdentifierAsync(id, r.IdentifierTypeValueId, r.IdentifierValue, ct).ConfigureAwait(false)));
         cat.MapPost("/lots", async (CreateLot cmd, CatalogueService s, CancellationToken ct) => Id(await s.CreateLotAsync(cmd, ct).ConfigureAwait(false)));
@@ -351,6 +367,56 @@ internal static class ApiEndpoints
         });
 
         var stock = api.MapGroup("/stock").WithTags("Stock");
+        var rcp = api.MapGroup("/receipts");
+        rcp.MapGet("/", (Guid unitId, string? status, string? type, string? text, ReceiptQueries s, CancellationToken ct) => s.ListAsync(new ReceiptListFilter(unitId, status, type, text), ct));
+        rcp.MapGet("/{id:guid}", (Guid id, ReceiptQueries s, CancellationToken ct) => s.GetAsync(id, ct));
+        rcp.MapPost("/", async (CreateExpectedReceipt cmd, ReceiptService s, CancellationToken ct) => Id(await s.CreateAsync(cmd, ct).ConfigureAwait(false)));
+        rcp.MapGet("/{id:guid}/voucher", (Guid id, ReceiptQueries s, CancellationToken ct) => s.GetVoucherAsync(id, ct));
+        rcp.MapPost("/{id:guid}/voucher", async (Guid id, SaveReceiptVoucher cmd, ReceiptService s, CancellationToken ct) =>
+        {
+            await s.SaveVoucherAsync(id, cmd, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        rcp.MapPost("/{id:guid}/voucher/complete", async (Guid id, ReceiptService s, CancellationToken ct) =>
+        {
+            await s.CompleteVoucherAsync(id, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        rcp.MapPost("/{id:guid}/board", async (Guid id, ReceiptService s, CancellationToken ct) =>
+        {
+            await s.AssignBoardAsync(id, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        rcp.MapPost("/{id:guid}/checks", async (Guid id, RecordReceiptCheck cmd, ReceiptService s, CancellationToken ct) =>
+        {
+            await s.RecordCheckAsync(id, cmd, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        rcp.MapPost("/{id:guid}/participate", async (Guid id, ReceiptParticipateRequest r, ReceiptService s, CancellationToken ct) =>
+        {
+            await s.ParticipateAsync(id, r.Remarks, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        rcp.MapPost("/{id:guid}/certify", async (Guid id, ReceiptService s, CancellationToken ct) =>
+        {
+            await s.CertifyAsync(id, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        rcp.MapPost("/{id:guid}/accept", (Guid id, AcceptReceipt cmd, ReceiptService s, CancellationToken ct) => s.AcceptAsync(id, cmd, ct));
+        rcp.MapPost("/{id:guid}/custody", async (Guid id, TakeCustody cmd, ReceiptService s, CancellationToken ct) =>
+        {
+            await s.TakeCustodyAsync(id, cmd, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        rcp.MapPost("/{id:guid}/cancel", async (Guid id, ReceiptReasonRequest r, ReceiptService s, CancellationToken ct) =>
+        {
+            await s.CancelAsync(id, r.Reason, ct).ConfigureAwait(false);
+            return Results.NoContent();
+        });
+        api.MapGet("/receipt-boards/current", (Guid unitId, ReceiptQueries s, CancellationToken ct) => s.CurrentBoardAsync(unitId, ct));
+        api.MapPost("/receipt-boards", async (SetReceivingBoard cmd, ReceiptService s, CancellationToken ct) => Id(await s.SetBoardAsync(cmd, ct).ConfigureAwait(false)));
+        api.MapGet("/weapons", (Guid unitId, string? text, Guid? itemTypeId, WeaponQueries s, CancellationToken ct) => s.ListAsync(unitId, text, itemTypeId, ct));
+        api.MapGet("/weapons/{id:guid}", (Guid id, WeaponQueries s, CancellationToken ct) => s.GetAsync(id, ct));
         stock.MapGet("/stores/{id:guid}/holdings", (Guid id, StockPositionQueries s, CancellationToken ct) => s.GetStoreHoldingsAsync(id, ct));
         stock.MapGet("/stores/{id:guid}/position", (Guid id, StockPositionQueries s, CancellationToken ct) => s.GetStoreStockPositionAsync(id, ct));
         stock.MapGet("/units/{id:guid}/position", (Guid id, StockPositionQueries s, CancellationToken ct) => s.GetOwnedStockPositionAsync(id, ct));

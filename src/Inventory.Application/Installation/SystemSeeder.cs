@@ -111,7 +111,8 @@ public sealed class SystemSeeder(
         foreach (var code in new[] { PermissionCatalog.MaintenanceCertify, PermissionCatalog.TrainingRecord, PermissionCatalog.PrivateArmsRecord, PermissionCatalog.AmmunitionAccount, PermissionCatalog.BoardOrder,
             PermissionCatalog.DemandReserve, PermissionCatalog.DemandUrgent, PermissionCatalog.RosterManage, PermissionCatalog.HandoverPrepare,
             PermissionCatalog.HandoverVerify, PermissionCatalog.HandoverAcknowledge, PermissionCatalog.HandoverWitness, PermissionCatalog.HandoverAccount,
-            PermissionCatalog.DutyRaise, PermissionCatalog.DutyIssue, PermissionCatalog.DutyVerify, PermissionCatalog.DutyAcknowledge })
+            PermissionCatalog.DutyRaise, PermissionCatalog.DutyIssue, PermissionCatalog.DutyVerify, PermissionCatalog.DutyAcknowledge,
+            PermissionCatalog.ReceiptRegister, PermissionCatalog.ReceiptEnter, PermissionCatalog.ReceiptAccept, PermissionCatalog.ReceiptCustody })
         {
             if (await identity.FindPermissionAsync(code, cancellationToken).ConfigureAwait(false) is null)
             {
@@ -253,11 +254,11 @@ public sealed class SystemSeeder(
         ("BN_SUB_MAJOR", "Subedar Major", PortalCodes.BattalionCommand, [PermissionCatalog.ApprovalDecide, PermissionCatalog.StockView, PermissionCatalog.DemandUrgent]),
         ("QUARTERMASTER", "Quartermaster", PortalCodes.Quartermaster,
             [PermissionCatalog.ApprovalDecide, PermissionCatalog.StockView, PermissionCatalog.DocumentCreate, PermissionCatalog.DocumentPost, PermissionCatalog.AssignmentManage,
-             PermissionCatalog.ReconciliationRecord, PermissionCatalog.ReportGenerate, PermissionCatalog.PeriodManage, PermissionCatalog.HandoverAccount]),
+             PermissionCatalog.ReconciliationRecord, PermissionCatalog.ReportGenerate, PermissionCatalog.PeriodManage, PermissionCatalog.HandoverAccount, PermissionCatalog.ReceiptRegister, PermissionCatalog.ReceiptAccept]),
         ("KOTE_CO", "Battalion CO (Kote)", PortalCodes.KoteOperations, [PermissionCatalog.ApprovalDecide, PermissionCatalog.StockView, PermissionCatalog.ReportGenerate]),
-        ("KOTE_JCO", "Battalion JCO (Kote)", PortalCodes.KoteOperations, [PermissionCatalog.ApprovalDecide, PermissionCatalog.StockView, PermissionCatalog.ReconciliationRecord, PermissionCatalog.DemandReserve, PermissionCatalog.HandoverVerify, PermissionCatalog.DutyVerify]),
+        ("KOTE_JCO", "Battalion JCO (Kote)", PortalCodes.KoteOperations, [PermissionCatalog.ApprovalDecide, PermissionCatalog.StockView, PermissionCatalog.ReconciliationRecord, PermissionCatalog.DemandReserve, PermissionCatalog.HandoverVerify, PermissionCatalog.DutyVerify, PermissionCatalog.ReceiptCustody]),
         ("KOTE_NCO", "Battalion NCO (Kote)", PortalCodes.KoteOperations,
-            [PermissionCatalog.StockView, PermissionCatalog.DocumentCreate, PermissionCatalog.AssignmentManage, PermissionCatalog.PersonnelManage, PermissionCatalog.HandoverPrepare, PermissionCatalog.HandoverAcknowledge, PermissionCatalog.DutyIssue]),
+            [PermissionCatalog.StockView, PermissionCatalog.DocumentCreate, PermissionCatalog.AssignmentManage, PermissionCatalog.PersonnelManage, PermissionCatalog.HandoverPrepare, PermissionCatalog.HandoverAcknowledge, PermissionCatalog.DutyIssue, PermissionCatalog.ReceiptEnter]),
         ("ARMOURER", "Armourer", PortalCodes.Armourer, [PermissionCatalog.StockView, PermissionCatalog.MaintenanceRecord, PermissionCatalog.MaintenanceCertify, PermissionCatalog.TrainingRecord]),
         ("COY_COMMANDER", "Company Commander", PortalCodes.Company, [PermissionCatalog.ApprovalDecide, PermissionCatalog.StockView]),
         ("COY_JCO", "Company JCO", PortalCodes.Company, [PermissionCatalog.ApprovalDecide, PermissionCatalog.StockView]),

@@ -40,5 +40,15 @@ public interface IInventoryData
 
     Task<ItemImage?> FindImageAsync(Guid itemTypeId, CancellationToken cancellationToken);
 
+    Task<bool> AssetPrefixExistsAsync(string prefix, CancellationToken cancellationToken);
+
+    /// <summary>Highest Asset ID issued under <paramref name="prefix"/> (fixed-width sequence, so text order is numeric order); null if none.</summary>
+    Task<string?> LastAssetIdAsync(string prefix, CancellationToken cancellationToken);
+
+    /// <summary>Items of the type that have no Asset ID yet, oldest first (GUID v7 order = registration order).</summary>
+    Task<IReadOnlyList<SerializedItem>> ItemsWithoutAssetIdAsync(Guid itemTypeId, CancellationToken cancellationToken);
+
+    Task<bool> ChcNumberExistsAsync(Guid itemTypeId, string chcNumber, Guid exceptItemId, CancellationToken cancellationToken);
+
     void Add(object entity);
 }

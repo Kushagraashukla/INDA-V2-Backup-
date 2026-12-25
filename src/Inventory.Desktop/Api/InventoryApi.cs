@@ -265,6 +265,44 @@ public sealed class InventoryApi(ApiClient client)
 
     public Task<AmmunitionPortal> AmmunitionPortalAsync(Guid unitId, CancellationToken ct) => client.GetAsync<AmmunitionPortal>($"api/portals/ammunition?unitId={Id(unitId)}", ct);
 
+    public Task<IReadOnlyList<WeaponRow>> WeaponsAsync(Guid unitId, string? text, Guid? itemTypeId, CancellationToken ct) =>
+        client.GetAsync<IReadOnlyList<WeaponRow>>($"api/weapons?unitId={Id(unitId)}" + (string.IsNullOrWhiteSpace(text) ? string.Empty : $"&text={Uri.EscapeDataString(text.Trim())}")
+            + (itemTypeId is { } t ? $"&itemTypeId={Id(t)}" : string.Empty), ct);
+
+    public Task<WeaponRecord> WeaponAsync(Guid serializedItemId, CancellationToken ct) => client.GetAsync<WeaponRecord>($"api/weapons/{Id(serializedItemId)}", ct);
+
+    public Task<IReadOnlyList<ReceiptListItem>> ReceiptsAsync(Guid unitId, string? status, string? type, string? text, CancellationToken ct) =>
+        client.GetAsync<IReadOnlyList<ReceiptListItem>>($"api/receipts?unitId={Id(unitId)}" + (string.IsNullOrEmpty(status) ? string.Empty : $"&status={Uri.EscapeDataString(status)}")
+            + (string.IsNullOrEmpty(type) ? string.Empty : $"&type={Uri.EscapeDataString(type)}") + (string.IsNullOrWhiteSpace(text) ? string.Empty : $"&text={Uri.EscapeDataString(text.Trim())}"), ct);
+
+    public Task<ReceiptDetail> ReceiptAsync(Guid id, CancellationToken ct) => client.GetAsync<ReceiptDetail>($"api/receipts/{Id(id)}", ct);
+
+    public Task<IdResponse> CreateReceiptAsync(CreateExpectedReceipt command, CancellationToken ct, string? idempotencyKey = null) => client.PostAsync<IdResponse>("api/receipts", command, ct, idempotencyKey);
+
+    public Task AssignReceiptBoardAsync(Guid id, CancellationToken ct) => client.PostAsync($"api/receipts/{Id(id)}/board", new { }, ct);
+
+    public Task RecordReceiptCheckAsync(Guid id, RecordReceiptCheck check, CancellationToken ct) => client.PostAsync($"api/receipts/{Id(id)}/checks", check, ct);
+
+    public Task ParticipateInReceiptAsync(Guid id, string? remarks, CancellationToken ct) => client.PostAsync($"api/receipts/{Id(id)}/participate", new { remarks }, ct);
+
+    public Task CertifyReceiptAsync(Guid id, CancellationToken ct) => client.PostAsync($"api/receipts/{Id(id)}/certify", new { }, ct);
+
+    public Task CancelReceiptAsync(Guid id, string reason, CancellationToken ct) => client.PostAsync($"api/receipts/{Id(id)}/cancel", new { reason }, ct);
+
+    public Task<ReceiptAcceptResult> AcceptReceiptAsync(Guid id, CancellationToken ct) => client.PostAsync<ReceiptAcceptResult>($"api/receipts/{Id(id)}/accept", new AcceptReceipt(null), ct);
+
+    public Task TakeReceiptCustodyAsync(Guid id, CancellationToken ct) => client.PostAsync($"api/receipts/{Id(id)}/custody", new TakeCustody(null), ct);
+
+    public Task<ReceiptVoucherView> ReceiptVoucherAsync(Guid id, CancellationToken ct) => client.GetAsync<ReceiptVoucherView>($"api/receipts/{Id(id)}/voucher", ct);
+
+    public Task SaveReceiptVoucherAsync(Guid id, SaveReceiptVoucher voucher, CancellationToken ct) => client.PostAsync($"api/receipts/{Id(id)}/voucher", voucher, ct);
+
+    public Task CompleteReceiptVoucherAsync(Guid id, CancellationToken ct) => client.PostAsync($"api/receipts/{Id(id)}/voucher/complete", new { }, ct);
+
+    public Task<BoardSettingView?> CurrentReceivingBoardAsync(Guid unitId, CancellationToken ct) => client.GetAsync<BoardSettingView?>($"api/receipt-boards/current?unitId={Id(unitId)}", ct);
+
+    public Task<IdResponse> SetReceivingBoardAsync(SetReceivingBoard command, CancellationToken ct) => client.PostAsync<IdResponse>("api/receipt-boards", command, ct);
+
     public Task<SoldierSummary> SoldierSummaryAsync(Guid personId, CancellationToken ct) => client.GetAsync<SoldierSummary>($"api/soldiers/{Id(personId)}/summary", ct);
 
     public Task<IReadOnlyList<SoldierListItem>> PermanentIssueSoldiersAsync(Guid unitId, string? search, CancellationToken ct) =>

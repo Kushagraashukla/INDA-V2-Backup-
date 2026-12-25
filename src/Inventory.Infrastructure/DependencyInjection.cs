@@ -11,6 +11,7 @@ using Inventory.Application.Modules.Inventory;
 using Inventory.Application.Modules.Maintenance;
 using Inventory.Application.Modules.Organization;
 using Inventory.Application.Modules.Personnel;
+using Inventory.Application.Modules.Receipts;
 using Inventory.Application.Modules.Reconciliation;
 using Inventory.Application.Modules.Reporting;
 using Inventory.Application.Modules.Transactions;
@@ -77,6 +78,8 @@ public static class DependencyInjection
         services.AddScoped<IPersonnelData, PersonnelData>();
         services.AddScoped<IIdentityData, IdentityData>();
         services.AddScoped<IInventoryData, InventoryData>();
+        services.AddScoped<IWeaponData, WeaponData>();
+        services.AddScoped<IReceiptData, ReceiptData>();
         services.AddScoped<ITransactionData, TransactionData>();
         services.AddScoped<IAssignmentData, AssignmentData>();
         services.AddScoped<IApprovalData, ApprovalData>();

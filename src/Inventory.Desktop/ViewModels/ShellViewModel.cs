@@ -48,6 +48,9 @@ public sealed partial class NavEntry(NavItem item) : ObservableObject
         [PageKey.IssueDesk] = "Nav.Tip.IssueDesk",
         [PageKey.DutyIndents] = "Nav.Tip.DutyIndents",
         [PageKey.StockPosition] = "Nav.Tip.StockPosition",
+        [PageKey.Weapons] = "Nav.Tip.Weapons",
+        [PageKey.Receipts] = "Nav.Tip.Receipts",
+        [PageKey.ReceiptBoard] = "Nav.Tip.ReceiptBoard",
         [PageKey.Transactions] = "Nav.Tip.Transactions",
         [PageKey.Catalogue] = "Nav.Tip.Catalogue",
         [PageKey.Assignments] = "Nav.Tip.Assignments",
@@ -347,6 +350,8 @@ public sealed partial class ShellViewModel : ObservableObject
         key = key switch
         {
             PageKey.DocumentDetail => PageKey.Transactions,
+            PageKey.Weapon => PageKey.Weapons,
+            PageKey.Receipt or PageKey.ReceiptNew or PageKey.ReceiptVoucher => PageKey.Receipts,
             PageKey.Inspection => PageKey.Inspections,
             PageKey.StockCount => PageKey.Reconciliation,
             PageKey.Demand => PageKey.Demands, PageKey.Person => PageKey.Personnel,

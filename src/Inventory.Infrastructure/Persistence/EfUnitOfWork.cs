@@ -24,6 +24,7 @@ internal sealed class EfUnitOfWork(InventoryDbContext dbContext) : IUnitOfWork
         (SchemaSql.Messages.PostingSingleOpen, "The person already has an open posting. End it before recording a new one."),
         (SchemaSql.Messages.AppointmentSingleSubstantive, "The appointment already has a substantive holder. End that holding first."),
         (SchemaSql.Messages.SerializedItemType, "Serial numbers can only be registered for serialized item types."),
+        (SchemaSql.Messages.AssetIdImmutable, "The Asset ID is permanent and cannot be changed."),
         (SchemaSql.Messages.LotItemType, "Lots can only be registered for lot-tracked item types."),
         (SchemaSql.Messages.AuthorizationOverlap, "The period overlaps an existing authorization for this unit and item type."),
         (SchemaSql.Messages.NoDelete, "Records are never deleted. Deactivate or cancel the record instead."),

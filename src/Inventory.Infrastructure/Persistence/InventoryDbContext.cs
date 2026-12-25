@@ -8,6 +8,7 @@ using Inventory.Domain.Modules.Inventory;
 using Inventory.Domain.Modules.Maintenance;
 using Inventory.Domain.Modules.Organization;
 using Inventory.Domain.Modules.Personnel;
+using Inventory.Domain.Modules.Receipts;
 using Inventory.Domain.Modules.Reconciliation;
 using Inventory.Domain.Modules.Reporting;
 using Inventory.Domain.Modules.Transactions;
@@ -160,6 +161,20 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
     public DbSet<ReviewAction> ReviewActions => Set<ReviewAction>();
 
     public DbSet<Board> Boards => Set<Board>();
+
+    public DbSet<ExpectedReceipt> ExpectedReceipts => Set<ExpectedReceipt>();
+
+    public DbSet<ExpectedReceiptLine> ExpectedReceiptLines => Set<ExpectedReceiptLine>();
+
+    public DbSet<BoardSetting> BoardSettings => Set<BoardSetting>();
+
+    public DbSet<BoardSettingMember> BoardSettingMembers => Set<BoardSettingMember>();
+
+    public DbSet<ReceiptBoardMember> ReceiptBoardMembers => Set<ReceiptBoardMember>();
+
+    public DbSet<ReceiptCheck> ReceiptChecks => Set<ReceiptCheck>();
+
+    public DbSet<ReceiptDiscrepancy> ReceiptDiscrepancies => Set<ReceiptDiscrepancy>();
 
     public DbSet<AppointmentRole> AppointmentRoles => Set<AppointmentRole>();
     public DbSet<Handover> Handovers => Set<Handover>();

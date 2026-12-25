@@ -9,6 +9,13 @@ public static class PageRegistry
     {
         [PageKey.Workspace] = typeof(WorkspaceViewModel),
         [PageKey.StockPosition] = typeof(StockPositionViewModel),
+        [PageKey.Weapons] = typeof(WeaponRegisterViewModel),
+        [PageKey.Weapon] = typeof(WeaponRecordViewModel),
+        [PageKey.Receipts] = typeof(ReceiptsViewModel),
+        [PageKey.Receipt] = typeof(ReceiptViewModel),
+        [PageKey.ReceiptNew] = typeof(NewReceiptViewModel),
+        [PageKey.ReceiptBoard] = typeof(ReceiptBoardViewModel),
+        [PageKey.ReceiptVoucher] = typeof(ReceiptVoucherViewModel),
         [PageKey.Receive] = typeof(ReceiveViewModel),
         [PageKey.Issue] = typeof(IssueViewModel),
         [PageKey.Return] = typeof(ReturnViewModel),

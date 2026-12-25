@@ -1,0 +1,131 @@
+using Inventory.Application.Common.Errors;
+using Inventory.Application.Common.Security;
+using Inventory.Application.Modules.Inventory;
+using Inventory.Domain.Modules.Inventory;
+using Inventory.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Inventory.IntegrationTests.Application;
+
+/// <summary>Permanent Asset IDs, separate CHC / manufacturer serial, and who may read a weapon record.</summary>
+public sealed class WeaponIdentityTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static Task<Guid> Register(ServiceTestHost host, Guid typeId, string serial, string? chc = null) =>
+        host.RunAsync<CatalogueService, Guid>(s => s.RegisterSerializedItemAsync(typeId, serial, null, Ct, null, chc, null));
+
+    private static async Task<string?> AssetIdOf(ServiceTestHost host, Guid id)
+    {
+        await using var read = host.NewContext();
+        return (await read.SerializedItems.AsNoTracking().SingleAsync(i => i.Id == id, Ct)).AssetId;
+    }
+
+    [Fact]
+    public async Task Setting_a_prefix_gives_existing_items_their_ids_in_registration_order_and_new_items_continue_the_sequence()
+    {
+        using var host = await ServiceTestHost.CreateAsync();
+        var rifle = host.World.Rifle.Id;
+        var first = await Register(host, rifle, "R-1");
+        var second = await Register(host, rifle, "R-2");
+        Assert.Null(await AssetIdOf(host, first));
+
+        var result = await host.RunAsync<CatalogueService, AssetPrefixResult>(s => s.SetAssetPrefixAsync(rifle, "rfl/ins", Ct));
+        var third = await Register(host, rifle, "R-3");
+
+        Assert.Equal(new AssetPrefixResult("RFL/INS", 2), result);
+        Assert.Equal("RFL/INS/000001", await AssetIdOf(host, first));
+        Assert.Equal("RFL/INS/000002", await AssetIdOf(host, second));
+        Assert.Equal("RFL/INS/000003", await AssetIdOf(host, third));
+    }
+
+    [Fact]
+    public async Task The_prefix_is_validated_unique_set_once_and_only_for_serialized_models()
+    {
+        using var host = await ServiceTestHost.CreateAsync();
+        var w = host.World;
+        async Task<string> Code(Guid type, string prefix) =>
+            (await Assert.ThrowsAsync<BusinessRuleException>(() => host.RunAsync<CatalogueService, AssetPrefixResult>(s => s.SetAssetPrefixAsync(type, prefix, Ct)))).Code;
+
+        Assert.Equal("inv.asset_prefix.format", await Code(w.Rifle.Id, "RIFLE"));
+        Assert.Equal("inv.asset_prefix.type", await Code(w.Helmet.Id, "HLM/STD"));
+        await host.RunAsync<CatalogueService, AssetPrefixResult>(s => s.SetAssetPrefixAsync(w.Rifle.Id, "RFL/INS", Ct));
+        Assert.Equal("inv.asset_prefix.already_set", await Code(w.Rifle.Id, "RFL/AK4"));
+    }
+
+    [Fact]
+    public async Task Parallel_registrations_never_share_an_asset_id()
+    {
+        using var host = await ServiceTestHost.CreateAsync();
+        var rifle = host.World.Rifle.Id;
+        await host.RunAsync<CatalogueService, AssetPrefixResult>(s => s.SetAssetPrefixAsync(rifle, "RFL/INS", Ct));
+
+        var ids = await Task.WhenAll(Enumerable.Range(1, 8).Select(i => Register(host, rifle, $"P-{i}")));
+
+        var assets = new List<string?>();
+        foreach (var id in ids)
+        {
+            assets.Add(await AssetIdOf(host, id));
+        }
+
+        Assert.Equal(Enumerable.Range(1, 8).Select(n => $"RFL/INS/{n:D6}"), assets.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_asset_id_cannot_be_changed_once_assigned()
+    {
+        using var host = await ServiceTestHost.CreateAsync();
+        var rifle = host.World.Rifle.Id;
+        await host.RunAsync<CatalogueService, AssetPrefixResult>(s => s.SetAssetPrefixAsync(rifle, "RFL/INS", Ct));
+        var id = await Register(host, rifle, "R-1");
+
+        await using var context = host.NewContext();
+        (await context.SerializedItems.SingleAsync(i => i.Id == id, Ct)).AssetId = "RFL/INS/000099";
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => new EfUnitOfWork(context).SaveChangesAsync(Ct));
+
+        Assert.Equal("The Asset ID is permanent and cannot be changed.", error.Message);
+        Assert.Equal("RFL/INS/000001", await AssetIdOf(host, id));
+    }
+
+    [Fact]
+    public async Task Chc_number_is_optional_and_unique_only_within_the_model()
+    {
+        using var host = await ServiceTestHost.CreateAsync();
+        var w = host.World;
+        var other = await host.RunAsync<CatalogueService, Guid>(s => s.CreateItemTypeAsync(
+            new CreateItemType(w.Arms.Id, "CARBINE", "Carbine", null, null, TrackingModes.Serialized, false, false, false, w.Each.Id, false), Ct));
+
+        await Register(host, w.Rifle.Id, "R-1", "CHC-1");
+        await Register(host, w.Rifle.Id, "R-2");
+        await Register(host, w.Rifle.Id, "R-3");
+        await Register(host, other, "C-1", "CHC-1");
+        var duplicate = await Assert.ThrowsAsync<BusinessRuleException>(() => Register(host, w.Rifle.Id, "R-4", "chc-1"));
+
+        Assert.Equal("inv.serialized_item.duplicate_chc", duplicate.Code);
+    }
+
+    [Fact]
+    public async Task A_weapon_record_is_readable_only_within_the_scope_of_the_unit_that_owns_it()
+    {
+        using var host = await ServiceTestHost.CreateAsync();
+        var w = host.World;
+        await host.RunAsync<CatalogueService, AssetPrefixResult>(s => s.SetAssetPrefixAsync(w.Rifle.Id, "RFL/INS", Ct));
+        var id = await Register(host, w.Rifle.Id, "R-1");
+        await using (var context = host.NewContext())
+        {
+            context.Holdings.Add(new Holding { ItemTypeId = w.Rifle.Id, SerializedItemId = id, OwnerUnitId = w.AlphaCompany.Id, StoreId = w.Store.Id, PresenceCode = HoldingPresences.InStore, CustodianAppointmentId = w.Quartermaster.Id, Quantity = 1, LastEntrySeq = 1 });
+            await context.SaveChangesAsync(Ct);
+        }
+
+        host.CurrentUser.UserId = await host.CreateUserWithGrantAsync("alpha_viewer", w.AlphaCompany.Id, true, [PermissionCatalog.StockView]);
+        var record = await host.RunAsync<WeaponQueries, WeaponRecord>(q => q.GetAsync(id, Ct));
+        Assert.Equal("RFL/INS/000001", record.Identity.AssetId);
+        Assert.Equal("R-1", record.Identity.SerialNumber);
+        Assert.Null(record.Audit);
+        Assert.Single(record.Current);
+        Assert.Empty(record.HolderPeriods);
+
+        host.CurrentUser.UserId = await host.CreateUserWithGrantAsync("bravo_viewer", w.BravoCompany.Id, true, [PermissionCatalog.StockView]);
+        await Assert.ThrowsAsync<AccessDeniedException>(() => host.RunAsync<WeaponQueries, WeaponRecord>(q => q.GetAsync(id, Ct)));
+    }
+}

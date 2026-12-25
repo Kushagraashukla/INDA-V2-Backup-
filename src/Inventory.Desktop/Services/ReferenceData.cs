@@ -31,6 +31,8 @@ public sealed class ReferenceData(InventoryApi api, UserSession session)
 
     public IReadOnlyList<StoreListItem> Stores { get; private set; } = [];
 
+    public IReadOnlyList<AppointmentListItem> Appointments => _appointments.Values.OrderBy(a => a.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+
     public IReadOnlyList<PersonListItem> People { get; private set; } = [];
 
     public IReadOnlyList<LookupListView> Lookups { get; private set; } = [];

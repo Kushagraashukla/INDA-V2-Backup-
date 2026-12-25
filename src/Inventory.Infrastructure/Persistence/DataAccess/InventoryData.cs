@@ -68,7 +68,7 @@ internal sealed class InventoryData(InventoryDbContext db) : IInventoryData
                 h.SerializedItemId, s.SerialNumber, h.LotId, l.LotNumber,
                 h.OwnerUnitId, h.StoreId, h.PresenceCode,
                 h.CustodianAppointmentId, h.CustodianPersonId, h.AssignedPersonId, h.AssignedTeamId,
-                h.Quantity))
+                h.Quantity, s.AssetId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -80,6 +80,26 @@ internal sealed class InventoryData(InventoryDbContext db) : IInventoryData
 
     public Task<ItemImage?> FindImageAsync(Guid itemTypeId, CancellationToken cancellationToken) =>
         db.ItemImages.FirstOrDefaultAsync(i => i.ItemTypeId == itemTypeId, cancellationToken);
+
+    public Task<bool> AssetPrefixExistsAsync(string prefix, CancellationToken cancellationToken) =>
+        db.ItemTypes.AnyAsync(t => t.AssetPrefix == prefix, cancellationToken);
+
+    public Task<string?> LastAssetIdAsync(string prefix, CancellationToken cancellationToken)
+    {
+        var start = prefix + "/";
+        return db.SerializedItems.AsNoTracking()
+            .Where(s => s.AssetId != null && s.AssetId.StartsWith(start))
+            .OrderByDescending(s => s.AssetId)
+            .Select(s => s.AssetId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SerializedItem>> ItemsWithoutAssetIdAsync(Guid itemTypeId, CancellationToken cancellationToken) =>
+        await db.SerializedItems.Where(s => s.ItemTypeId == itemTypeId && s.AssetId == null)
+            .OrderBy(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<bool> ChcNumberExistsAsync(Guid itemTypeId, string chcNumber, Guid exceptItemId, CancellationToken cancellationToken) =>
+        db.SerializedItems.AnyAsync(s => s.ItemTypeId == itemTypeId && s.ChcNumber == chcNumber && s.Id != exceptItemId, cancellationToken);
 
     public void Add(object entity) => db.Add(entity);
 }

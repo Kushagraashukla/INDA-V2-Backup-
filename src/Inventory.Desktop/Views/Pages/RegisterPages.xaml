@@ -101,7 +101,13 @@
                           <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Figure}" FontWeight="SemiBold">
                             <Run Text="{l:T Column.Quantity}" Foreground="{DynamicResource Brush.TextSecondary}" FontWeight="Normal" /> <Run Text="{Binding Quantity, Mode=OneWay}" />
                           </TextBlock>
-                          <TextBlock Text="{Binding Identity}" Style="{StaticResource Text.Reference}" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding Identity}" Style="{StaticResource Text.Reference}" FontWeight="SemiBold"
+                                     Visibility="{Binding IsWeapon, Converter={StaticResource BoolToCollapsed}}" />
+                          <Button Style="{StaticResource Button.Subtle}" HorizontalAlignment="Left" Padding="4,2" Margin="-4,0,0,0" ToolTip="{l:T Weapon.OpenRecord.Tip}"
+                                  Visibility="{Binding IsWeapon, Converter={StaticResource BoolToVisible}}"
+                                  Command="{Binding DataContext.OpenWeaponCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                            <TextBlock Text="{Binding Identity}" Style="{StaticResource Text.Reference}" FontWeight="SemiBold" TextDecorations="Underline" />
+                          </Button>
                         </DockPanel>
                         <WrapPanel>
                           <c:Fact Label="{l:T Facet.Owner}"><TextBlock Text="{Binding Owner}" /></c:Fact>

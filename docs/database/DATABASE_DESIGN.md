@@ -491,6 +491,10 @@ Indexes: IX(`parent_category_id`). Reports (e.g. the Parade State) group by this
 | unit_of_measure_value_id | TEXT | NN | | FK → `adm_lookup_value(id)`; list `UNIT_OF_MEASURE` |
 | is_controlled | INTEGER | NN | 0 | `CK IN (0,1)` — controlled item category for approval/report purposes |
 | is_active | INTEGER | NN | 1 | `CK IN (0,1)` |
+| asset_prefix | TEXT | — | | Asset ID classification prefix `CCC/MMM` (e.g. `RFL/INS`); serialized types only; UQ where not null; set once by the application (migration `AddWeaponAssetIdentity`) |
+| manufacturer | TEXT | — | | Catalogue information only |
+| calibre | TEXT | — | | Catalogue information only |
+| description | TEXT | — | | Catalogue information only |
 | row_version | INTEGER | NN | 1 | |
 
 Checks:
@@ -509,10 +513,14 @@ Three tracking modes (ADR-07) are therefore `SERIALIZED`, `QUANTITY + lot`, `QUA
 | charge_status_code | TEXT | NN | 'PENDING' | `CK IN ('PENDING','ON_CHARGE','STRUCK_OFF','VOID')` — `PENDING` while the receipt/opening document is unposted; `VOID` if that draft is cancelled |
 | serviceability_code | TEXT | NN | 'SERVICEABLE' | `CK IN ('SERVICEABLE','UNSERVICEABLE','UNDER_MAINTENANCE')` — **availability**, owned by Inventory, changed by Maintenance through the Inventory contract |
 | remarks | TEXT | — | | |
+| asset_id | TEXT | — | | System-generated permanent Asset ID `CCC/MMM/NNNNNN` (the type's `asset_prefix` + six-digit sequence). UQ where not null; trigger `trg_inv_serialized_item_asset_id_immutable` refuses any change once set. Never reused: items are never deleted |
+| chc_number | TEXT | — | | CHC number as marked on the item; UQ(`item_type_id`, `chc_number` COLLATE NOCASE) where not null. Not the Asset ID |
+| manufacturer_serial | TEXT | — | | Manufacturer's serial as marked by the maker; not unique. Not the Asset ID |
 | row_version | INTEGER | NN | 1 | |
 
-Indexes: UQ(`item_type_id`, `serial_number` COLLATE NOCASE); IX(`charge_status_code`); IX(`serviceability_code`).
+Indexes: UQ(`item_type_id`, `serial_number` COLLATE NOCASE); UQ(`asset_id`) where not null; UQ(`item_type_id`, `chc_number`) where not null; IX(`charge_status_code`); IX(`serviceability_code`).
 `serial_number` changes **only** by posting an `IDENTIFIER_CORRECTION` document (PD-15).
+Asset IDs are allocated by the application inside the write transaction (SQLite takes the write lock first), as the highest issued number under the prefix plus one; the unique index is the second safeguard. Setting a type's prefix gives its existing items their Asset IDs in registration order. A later correction of a model's classification never regenerates existing Asset IDs.
 
 #### T27 `inv_item_identifier` — additional identifiers (chassis no., registration no., etc.)
 
@@ -1718,3 +1726,18 @@ issue voucher (kind ISSUE). Permissions added to the catalogue: `dmd.reserve`, `
 
 Ledger note: the issue voucher posts through the existing posting engine at the document's own `effective_at` (CK
 `effective_at <= created_at` stays in force); the witness time is stored on `dmd_issue_handover.witnessed_at`.
+
+## 17. Additive change — Receipt of new arms and equipment, Workflow 5 (2026-12)
+
+Approved by the project owner (tables kept after review; acceptance columns and link table approved 2026-12-25). Module prefix `rcp_`. Migrations `AddReceiptWorkflow` and `AddReceiptAcceptance`. No existing table, column or row is changed; the only column additions are on the new `rcp_expected_receipt`. Stock still moves only through the ordinary `RECEIPT` document of `trx_document`.
+
+| Table | Purpose |
+|---|---|
+| `rcp_expected_receipt` | One expected receipt (`ERC-yyyy-nnnn`): unit, store, type, authority, status (`EXPECTED`, `CERTIFIED`, `DRAFTED`, `CANCELLED`), certificate (`certified_*`), the draft `RECEIPT` document (`document_id`), cancel reason. Acceptance and custody columns: `accepted_by_user_id`, `accepted_at`, `custody_by_user_id`, `custody_person_id`, `custody_at` (nullable, no database foreign keys: SQLite cannot add them or drop such columns without rebuilding the table and its triggers; the service checks them and every change is audited). |
+| `rcp_expected_receipt_line` | Expected items and quantities. |
+| `rcp_board_setting`, `rcp_board_setting_member` | The Receiving Board as ordered by the CO (configurable, history kept). |
+| `rcp_receipt_board_member` | The board copied onto each receipt, with each member's participation. |
+| `rcp_receipt_check` | Result of the three board checks (documents, consignor authority, physical items). |
+| `rcp_receipt_discrepancy` | Links a receipt to the `rec_discrepancy` rows raised when it was accepted (short or excess supply; source `OTHER`). Unique on `discrepancy_id`. |
+
+Stage shown to users is derived: `DRAFTED` without `accepted_at` is QM acceptance, with `accepted_at` it is Kote custody, with `custody_at` it is completed. All `rcp_*` tables have restricted foreign keys and a no-delete trigger. Asset IDs: `inv_item_type.asset_prefix`, `inv_serialized_item.asset_id`, `chc_number`, `manufacturer_serial` (migration `AddWeaponAssetIdentity`).

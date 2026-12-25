@@ -28,6 +28,10 @@ internal sealed class ItemTypeConfiguration : IEntityTypeConfiguration<ItemType>
         builder.Property(e => e.UnitOfMeasureValueId).HasTextColumn("unit_of_measure_value_id");
         builder.HasBooleanColumn(e => e.IsControlled, "is_controlled", defaultValue: false);
         builder.HasBooleanColumn(e => e.IsActive, "is_active", defaultValue: true);
+        builder.Property(e => e.AssetPrefix).HasTextColumn("asset_prefix");
+        builder.Property(e => e.Manufacturer).HasTextColumn("manufacturer");
+        builder.Property(e => e.Calibre).HasTextColumn("calibre");
+        builder.Property(e => e.Description).HasTextColumn("description");
         builder.HasRowVersion(e => e.RowVersion);
 
         builder.HasCheck("serialized_flags", "tracking_mode_code = 'QUANTITY' OR (is_lot_tracked = 0 AND is_consumable = 0)");
@@ -37,5 +41,6 @@ internal sealed class ItemTypeConfiguration : IEntityTypeConfiguration<ItemType>
         builder.HasRestrictedReference<ItemType, LookupValue>(e => e.UnitOfMeasureValueId, "unit_of_measure_value_id");
 
         builder.HasIndex(e => e.ItemCode).IsUnique().HasDatabaseName("ux_inv_item_type_item_code");
+        builder.HasIndex(e => e.AssetPrefix).IsUnique().HasFilter("asset_prefix IS NOT NULL").HasDatabaseName("ux_inv_item_type_asset_prefix");
     }
 }

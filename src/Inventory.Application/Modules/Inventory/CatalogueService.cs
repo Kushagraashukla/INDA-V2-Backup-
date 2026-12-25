@@ -128,20 +128,139 @@ public sealed class CatalogueService(
     /// create documents in <paramref name="receivingUnitId"/>. That path registers serial numbers only;
     /// it never creates or changes item types or categories.
     /// </remarks>
-    public async Task<Guid> RegisterSerializedItemAsync(Guid itemTypeId, string serialNumber, string? remarks, CancellationToken cancellationToken, Guid? receivingUnitId = null)
+    public async Task<Guid> RegisterSerializedItemAsync(Guid itemTypeId, string serialNumber, string? remarks, CancellationToken cancellationToken, Guid? receivingUnitId = null,
+        string? chcNumber = null, string? manufacturerSerial = null)
     {
         await DemandRegistrationAsync(receivingUnitId, cancellationToken).ConfigureAwait(false);
-        var itemType = await RequireActiveItemTypeAsync(itemTypeId, cancellationToken).ConfigureAwait(false);
+        // The write lock is taken first, so the next Asset ID is read and used under the same lock; the unique index is the second safeguard.
+        return await unitOfWork.ExecuteInTransactionAsync(
+            ct => RegisterSerializedItemCoreAsync(itemTypeId, serialNumber, remarks, chcNumber, manufacturerSerial, ct), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Registers a serial number (and, when the model has a prefix, allocates its permanent Asset ID) without checking permissions.
+    /// The caller has authorized the user and runs this inside a write transaction (the Workflow 5 receipt voucher does).
+    /// </summary>
+    public async Task<Guid> RegisterSerializedItemCoreAsync(Guid itemTypeId, string serialNumber, string? remarks, string? chcNumber, string? manufacturerSerial, CancellationToken ct)
+    {
+        var itemType = await RequireActiveItemTypeAsync(itemTypeId, ct).ConfigureAwait(false);
         Guard.Rule(itemType.IsSerialized, "inv.serialized_item.type", $"Item type '{itemType.ItemCode}' is not serialized.");
 
         var serial = Guard.Required(serialNumber, "Serial number");
-        Guard.Rule(!await data.SerialNumberExistsAsync(itemTypeId, serial, cancellationToken).ConfigureAwait(false),
+        var chc = Guard.Optional(chcNumber);
+        Guard.Rule(!await data.SerialNumberExistsAsync(itemTypeId, serial, ct).ConfigureAwait(false),
             "inv.serialized_item.duplicate_serial", $"Serial number '{serial}' is already registered for this item type.");
+        if (chc is not null)
+        {
+            Guard.Rule(!await data.ChcNumberExistsAsync(itemTypeId, chc, Guid.Empty, ct).ConfigureAwait(false),
+                "inv.serialized_item.duplicate_chc", $"CHC number '{chc}' is already used by another item of this model.");
+        }
 
-        var item = new SerializedItem { ItemTypeId = itemTypeId, SerialNumber = serial, Remarks = Guard.Optional(remarks) };
+        var item = new SerializedItem
+        {
+            ItemTypeId = itemTypeId,
+            SerialNumber = serial,
+            Remarks = Guard.Optional(remarks),
+            ChcNumber = chc,
+            ManufacturerSerial = Guard.Optional(manufacturerSerial),
+        };
+        if (itemType.AssetPrefix is { } prefix)
+        {
+            item.AssetId = await NextAssetIdAsync(prefix, ct).ConfigureAwait(false);
+        }
+
         data.Add(item);
-        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await unitOfWork.SaveChangesAsync(ct).ConfigureAwait(false);
         return item.Id;
+    }
+
+    /// <summary>Creates a lot for the item type. No permission check; the caller authorizes and runs it in a write transaction.</summary>
+    public async Task<Guid> RegisterLotCoreAsync(Guid itemTypeId, string lotNumber, CancellationToken ct)
+    {
+        var itemType = await RequireActiveItemTypeAsync(itemTypeId, ct).ConfigureAwait(false);
+        Guard.Rule(itemType.IsLotTracked, "inv.lot.type", $"Item type '{itemType.ItemCode}' is not lot-tracked.");
+        var number = Guard.Required(lotNumber, "Lot number");
+        var lot = new Lot { ItemTypeId = itemTypeId, LotNumber = number };
+        data.Add(lot);
+        await unitOfWork.SaveChangesAsync(ct).ConfigureAwait(false);
+        return lot.Id;
+    }
+
+    private const int MaxAssetSequence = 999_999;
+
+    private async Task<string> NextAssetIdAsync(string prefix, CancellationToken cancellationToken)
+    {
+        var last = await data.LastAssetIdAsync(prefix, cancellationToken).ConfigureAwait(false);
+        var next = 1;
+        if (last is not null && int.TryParse(last[(prefix.Length + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n))
+        {
+            next = n + 1;
+        }
+
+        Guard.Rule(next <= MaxAssetSequence, "inv.asset_id.exhausted", $"Asset ID numbers for '{prefix}' are used up.");
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{prefix}/{next:D6}");
+    }
+
+    /// <summary>
+    /// Sets the Asset ID classification prefix of a serialized model (once; <c>CCC/MMM</c>) and gives every existing item of the model
+    /// its permanent Asset ID in registration order. Existing Asset IDs are never regenerated.
+    /// </summary>
+    public async Task<AssetPrefixResult> SetAssetPrefixAsync(Guid itemTypeId, string prefix, CancellationToken cancellationToken)
+    {
+        await access.DemandInstallationWideAsync(PermissionCatalog.CatalogueManage, cancellationToken).ConfigureAwait(false);
+        var code = Guard.Required(prefix, "Asset prefix").ToUpperInvariant();
+        Guard.Rule(System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-Z]{3}/[A-Z0-9]{3}$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)),
+            "inv.asset_prefix.format", "The prefix must look like RFL/INS: three letters, a slash, three letters or digits.");
+
+        return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var itemType = Guard.Found(await data.FindItemTypeAsync(itemTypeId, ct).ConfigureAwait(false), "Item type", itemTypeId);
+            Guard.Rule(itemType.IsSerialized, "inv.asset_prefix.type", "Only individually tracked (serialized) item types get Asset IDs.");
+            Guard.Rule(itemType.AssetPrefix is null, "inv.asset_prefix.already_set", "The prefix is already set. Existing Asset IDs are permanent and are not regenerated.");
+            Guard.Rule(!await data.AssetPrefixExistsAsync(code, ct).ConfigureAwait(false), "inv.asset_prefix.duplicate", $"The prefix '{code}' is already used by another model.");
+
+            itemType.AssetPrefix = code;
+            var assigned = 0;
+            foreach (var item in await data.ItemsWithoutAssetIdAsync(itemTypeId, ct).ConfigureAwait(false))
+            {
+                item.AssetId = await NextAssetIdAsync(code, ct).ConfigureAwait(false);
+                assigned++;
+                await unitOfWork.SaveChangesAsync(ct).ConfigureAwait(false);
+            }
+
+            await unitOfWork.SaveChangesAsync(ct).ConfigureAwait(false);
+            return new AssetPrefixResult(code, assigned);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Manufacturer, calibre and description of a model (catalogue information only).</summary>
+    public async Task UpdateItemTypeDetailsAsync(Guid itemTypeId, UpdateItemTypeDetails details, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        await access.DemandInstallationWideAsync(PermissionCatalog.CatalogueManage, cancellationToken).ConfigureAwait(false);
+        var itemType = Guard.Found(await data.FindItemTypeAsync(itemTypeId, cancellationToken).ConfigureAwait(false), "Item type", itemTypeId);
+        itemType.Manufacturer = Guard.Optional(details.Manufacturer);
+        itemType.Calibre = Guard.Optional(details.Calibre);
+        itemType.Description = Guard.Optional(details.Description);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>CHC number (unique within the model) and manufacturer serial of one item. Never touches the Asset ID or the serial number.</summary>
+    public async Task UpdateItemIdentificationAsync(Guid serializedItemId, UpdateItemIdentification update, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        await access.DemandInstallationWideAsync(PermissionCatalog.CatalogueManage, cancellationToken).ConfigureAwait(false);
+        var item = Guard.Found(await data.FindSerializedItemAsync(serializedItemId, cancellationToken).ConfigureAwait(false), "Serialized item", serializedItemId);
+        var chc = Guard.Optional(update.ChcNumber);
+        if (chc is not null)
+        {
+            Guard.Rule(!await data.ChcNumberExistsAsync(item.ItemTypeId, chc, item.Id, cancellationToken).ConfigureAwait(false),
+                "inv.serialized_item.duplicate_chc", $"CHC number '{chc}' is already used by another item of this model.");
+        }
+
+        item.ChcNumber = chc;
+        item.ManufacturerSerial = Guard.Optional(update.ManufacturerSerial);
+        await unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

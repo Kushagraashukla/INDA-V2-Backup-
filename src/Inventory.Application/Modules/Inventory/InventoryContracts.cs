@@ -48,7 +48,8 @@ public sealed record HoldingView(
     Guid? CustodianPersonId,
     Guid? AssignedPersonId,
     Guid? AssignedTeamId,
-    int Quantity);
+    int Quantity,
+    string? AssetId = null);
 
 /// <summary>Stock position of one item type: quantities by presence relative to the store.</summary>
 public sealed record StockPositionLine(

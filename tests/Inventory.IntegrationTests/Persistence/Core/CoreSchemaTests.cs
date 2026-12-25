@@ -28,8 +28,8 @@ public sealed class CoreSchemaTests
         { "idn_notification", ["id|TEXT|1||1", "notification_type_code|TEXT|1||0", "severity_code|TEXT|1|INFO|0", "unit_id|TEXT|0||0", "title|TEXT|1||0", "message|TEXT|1||0", "subject_type|TEXT|0||0", "subject_id|TEXT|0||0", "dedupe_key|TEXT|0||0", "created_at|TEXT|1||0", "resolved_at|TEXT|0||0"] },
         { "idn_notification_recipient", ["notification_id|TEXT|1||1", "user_id|TEXT|1||2", "read_at|TEXT|0||0"] },
         { "inv_item_category", ["assignment_mode_code|TEXT|1|EITHER|0", "id|TEXT|1||1", "parent_category_id|TEXT|0||0", "category_code|TEXT|1||0", "name|TEXT|1||0", "name_local|TEXT|0||0", "sort_order|INTEGER|1|0|0", "is_active|INTEGER|1|1|0", "row_version|INTEGER|1|1|0"] },
-        { "inv_item_type", ["id|TEXT|1||1", "category_id|TEXT|1||0", "item_code|TEXT|1||0", "nomenclature|TEXT|1||0", "nomenclature_local|TEXT|0||0", "part_number|TEXT|0||0", "tracking_mode_code|TEXT|1||0", "is_lot_tracked|INTEGER|1|0|0", "is_consumable|INTEGER|1|0|0", "requires_case_return|INTEGER|1|0|0", "unit_of_measure_value_id|TEXT|1||0", "is_controlled|INTEGER|1|0|0", "is_active|INTEGER|1|1|0", "row_version|INTEGER|1|1|0"] },
-        { "inv_serialized_item", ["id|TEXT|1||1", "item_type_id|TEXT|1||0", "serial_number|TEXT|1||0", "charge_status_code|TEXT|1|PENDING|0", "serviceability_code|TEXT|1|SERVICEABLE|0", "remarks|TEXT|0||0", "row_version|INTEGER|1|1|0"] },
+        { "inv_item_type", ["id|TEXT|1||1", "category_id|TEXT|1||0", "item_code|TEXT|1||0", "nomenclature|TEXT|1||0", "nomenclature_local|TEXT|0||0", "part_number|TEXT|0||0", "tracking_mode_code|TEXT|1||0", "is_lot_tracked|INTEGER|1|0|0", "is_consumable|INTEGER|1|0|0", "requires_case_return|INTEGER|1|0|0", "unit_of_measure_value_id|TEXT|1||0", "is_controlled|INTEGER|1|0|0", "is_active|INTEGER|1|1|0", "asset_prefix|TEXT|0||0", "manufacturer|TEXT|0||0", "calibre|TEXT|0||0", "description|TEXT|0||0", "row_version|INTEGER|1|1|0"] },
+        { "inv_serialized_item", ["id|TEXT|1||1", "item_type_id|TEXT|1||0", "serial_number|TEXT|1||0", "charge_status_code|TEXT|1|PENDING|0", "serviceability_code|TEXT|1|SERVICEABLE|0", "remarks|TEXT|0||0", "asset_id|TEXT|0||0", "chc_number|TEXT|0||0", "manufacturer_serial|TEXT|0||0", "row_version|INTEGER|1|1|0"] },
         { "inv_item_identifier", ["id|TEXT|1||1", "serialized_item_id|TEXT|1||0", "identifier_type_value_id|TEXT|1||0", "identifier_value|TEXT|1||0", "row_version|INTEGER|1|1|0"] },
         { "inv_item_image", ["id|TEXT|1||1", "item_type_id|TEXT|1||0", "content_type|TEXT|1||0", "content|BLOB|1||0", "source_note|TEXT|1||0", "uploaded_by_user_id|TEXT|1||0", "uploaded_at|TEXT|1||0", "row_version|INTEGER|1|1|0"] },
         { "inv_lot", ["id|TEXT|1||1", "item_type_id|TEXT|1||0", "lot_number|TEXT|1||0", "manufacture_date|TEXT|0||0", "expiry_date|TEXT|0||0", "lot_status_code|TEXT|1|ACTIVE|0", "remarks|TEXT|0||0", "row_version|INTEGER|1|1|0"] },
@@ -88,8 +88,8 @@ public sealed class CoreSchemaTests
         { "idn_notification", ["ix_idn_notification_created_at|0|0|created_at", "ux_idn_notification_dedupe_key|1|1|dedupe_key"] },
         { "idn_notification_recipient", ["ix_idn_notification_recipient_user_id_read_at|0|0|user_id,read_at"] },
         { "inv_item_category", ["ix_inv_item_category_parent_category_id|0|0|parent_category_id", "ux_inv_item_category_category_code|1|0|category_code"] },
-        { "inv_item_type", ["ux_inv_item_type_item_code|1|0|item_code"] },
-        { "inv_serialized_item", ["ix_inv_serialized_item_charge_status_code|0|0|charge_status_code", "ix_inv_serialized_item_serviceability_code|0|0|serviceability_code", "ux_inv_serialized_item_item_type_id_serial_number|1|0|item_type_id,serial_number"] },
+        { "inv_item_type", ["ux_inv_item_type_item_code|1|0|item_code", "ux_inv_item_type_asset_prefix|1|1|asset_prefix"] },
+        { "inv_serialized_item", ["ix_inv_serialized_item_charge_status_code|0|0|charge_status_code", "ix_inv_serialized_item_serviceability_code|0|0|serviceability_code", "ux_inv_serialized_item_item_type_id_serial_number|1|0|item_type_id,serial_number", "ux_inv_serialized_item_asset_id|1|1|asset_id", "ux_inv_serialized_item_item_type_id_chc_number|1|1|item_type_id,chc_number"] },
         { "inv_item_identifier", ["ux_inv_item_identifier_identifier_type_value_id_identifier_value|1|0|identifier_type_value_id,identifier_value", "ux_inv_item_identifier_serialized_item_id_identifier_type_value_id|1|0|serialized_item_id,identifier_type_value_id"] },
         { "inv_item_image", ["ux_inv_item_image_item_type_id|1|0|item_type_id"] },
         { "inv_lot", ["ix_inv_lot_expiry_date|0|0|expiry_date", "ux_inv_lot_item_type_id_lot_number|1|0|item_type_id,lot_number"] },
@@ -125,7 +125,7 @@ public sealed class CoreSchemaTests
 
         var count = (await db.QueryAsync("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_\\_EF%' ESCAPE '\\';", Ct)).Single()["n"];
 
-        Assert.Equal(98L, count);
+        Assert.Equal(105L, count);
     }
 
     [Theory]

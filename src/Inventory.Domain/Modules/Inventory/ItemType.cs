@@ -41,6 +41,19 @@ public sealed class ItemType
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Classification prefix of this model's Asset IDs, <c>CCC/MMM</c> (e.g. <c>RFL/INS</c>). Unique; serialized types only.
+    /// Once set it is not changed through the application: a classification correction never regenerates existing Asset IDs.
+    /// </summary>
+    public string? AssetPrefix { get; set; }
+
+    public string? Manufacturer { get; set; }
+
+    public string? Calibre { get; set; }
+
+    /// <summary>Plain-language description of the model for the catalogue.</summary>
+    public string? Description { get; set; }
+
     /// <summary>Optimistic-concurrency token, incremented on every update.</summary>
     public long RowVersion { get; set; } = 1;
 

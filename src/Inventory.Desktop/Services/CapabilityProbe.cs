@@ -61,6 +61,10 @@ public sealed class CapabilityProbe(InventoryApi api)
         Add(Capability.DutyRaise, On("duty.raise") || On("duty.acknowledge"));
         Add(Capability.DutyIssue, On("duty.issue"));
         Add(Capability.DutyVerify, On("duty.verify"));
+        Add(Capability.ReceiptRegister, On("rcp.register"));
+        Add(Capability.ReceiptEnter, On("rcp.enter"));
+        Add(Capability.ReceiptAccept, On("rcp.accept"));
+        Add(Capability.ReceiptCustody, On("rcp.custody"));
         Add(Capability.OwnCharge, profile.PersonId is not null);
         return result;
     }

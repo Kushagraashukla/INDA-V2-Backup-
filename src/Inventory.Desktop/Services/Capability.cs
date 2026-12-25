@@ -100,6 +100,18 @@ public enum Capability
     /// <summary><c>duty.verify</c> on the working unit (the Kote JCO's counter-check and day-close, W2).</summary>
     DutyVerify,
 
+    /// <summary><c>rcp.register</c> on the working unit (the Quartermaster registers expected receipts, Workflow 5).</summary>
+    ReceiptRegister,
+
+    /// <summary><c>rcp.enter</c> on the working unit (the Kote NCO prepares the receipt voucher).</summary>
+    ReceiptEnter,
+
+    /// <summary><c>rcp.accept</c> on the working unit (the Quartermaster accepts a certified receipt).</summary>
+    ReceiptAccept,
+
+    /// <summary><c>rcp.custody</c> on the working unit (the Kote JCO takes custody).</summary>
+    ReceiptCustody,
+
     /// <summary>The account is linked to a person record (a soldier sees their own items on charge).</summary>
     OwnCharge,
 }

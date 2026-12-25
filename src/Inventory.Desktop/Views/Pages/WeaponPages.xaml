@@ -1,0 +1,264 @@
+﻿<!-- Individual weapon register (list + quick view) and the full weapon record. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:l="clr-namespace:Inventory.Desktop.Localization"
+                    xmlns:c="clr-namespace:Inventory.Desktop.Views.Components"
+                    xmlns:p="clr-namespace:Inventory.Desktop.ViewModels.Pages">
+
+  <!-- ============================== Weapon register ============================== -->
+  <DataTemplate DataType="{x:Type p:WeaponRegisterViewModel}">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" LastChildFill="False">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Command="{Binding SearchNowCommand}" Content="{l:T Weapons.Search.Go}" Margin="10,0,0,0" />
+        <ComboBox DockPanel.Dock="Left" Margin="0,0,10,0" Width="240" ItemsSource="{Binding Models}" SelectedItem="{Binding Model}" DisplayMemberPath="Nomenclature"
+                  Tag="{l:T Weapons.AllModels}" AutomationProperties.Name="{l:T Weapons.AllModels}" />
+        <TextBox DockPanel.Dock="Left" MinWidth="220" MaxWidth="320" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Tag="{l:T Weapons.Search}"
+                 AutomationProperties.Name="{l:T Weapons.Search}" ToolTip="{l:T Weapons.Search.Tip}">
+          <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding SearchNowCommand}" /></TextBox.InputBindings>
+        </TextBox>
+      </DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Count}" Style="{StaticResource Text.Secondary}" Margin="0,0,0,10" />
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="3*" />
+          <ColumnDefinition Width="16" />
+          <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Panel.Flush}">
+          <c:StatePanel State="{Binding State}" Error="{Binding LoadError}" RetryCommand="{Binding RefreshCommand}"
+                        EmptyTitle="{l:T Weapons.Empty.Title}" EmptyText="{l:T Weapons.Empty.Text}" EmptyGlyph="&#xE7B8;">
+            <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{l:T Nav.Weapons}">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="{l:T Weapon.F.AssetId}" Width="160" SortMemberPath="AssetId">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <Button Style="{StaticResource Button.Subtle}" HorizontalAlignment="Left" Padding="4,2" ToolTip="{l:T Weapon.OpenRecord.Tip}"
+                              Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}">
+                        <TextBlock Text="{Binding AssetId, TargetNullValue='—'}" Style="{StaticResource Text.Reference}" TextDecorations="Underline" />
+                      </Button>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="{l:T Column.Item}" Binding="{Binding Nomenclature}" Width="*" MinWidth="140" />
+                <DataGridTextColumn Header="{l:T Weapon.F.Serial}" Binding="{Binding SerialNumber}" Width="110" />
+                <DataGridTextColumn Header="{l:T Weapon.F.Holder}" Binding="{Binding HolderName, TargetNullValue='—'}" Width="140" />
+                <DataGridTemplateColumn Header="{l:T Facet.Presence}" Width="120">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate><c:StatusBadge Status="{Binding PresenceCode}" /></DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+          </c:StatePanel>
+        </Border>
+
+        <!-- Quick view -->
+        <Border Grid.Column="2" Style="{StaticResource Panel.Flush}">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Margin="20,16,20,16" Style="{StaticResource Text.Secondary}" Text="{l:T Weapons.Quick.Choose}"
+                       Visibility="{Binding HasQuick, Converter={StaticResource BoolToCollapsed}}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="{Binding HasQuick, Converter={StaticResource BoolToVisible}}">
+              <StackPanel Margin="20,16,20,16">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Style="{StaticResource Button.Subtle}" Content="{l:T Soldier.Preview.Clear}" Command="{Binding ClearQuickCommand}" />
+                  <TextBlock Text="{l:T Weapons.Quick.Title}" Style="{StaticResource Text.Overline}" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Text="{Binding Quick.Identity.AssetId, TargetNullValue='—'}" Style="{StaticResource Text.Reference}" FontSize="20" FontWeight="SemiBold" Margin="0,8,0,0" />
+                <TextBlock Text="{Binding Quick.Identity.Nomenclature}" Style="{StaticResource Text.Strong}" Margin="0,2,0,10" TextWrapping="Wrap" />
+                <WrapPanel>
+                  <c:Fact Label="{l:T Weapon.F.Serial}"><TextBlock Text="{Binding Quick.Identity.SerialNumber}" /></c:Fact>
+                  <c:Fact Label="{l:T Weapon.F.Chc}"><TextBlock Text="{Binding Quick.Identity.ChcNumber, TargetNullValue='—'}" /></c:Fact>
+                  <c:Fact Label="{l:T Weapon.F.Charge}"><c:StatusBadge Status="{Binding Quick.Identity.ChargeStatusCode}" /></c:Fact>
+                  <c:Fact Label="{l:T Weapon.F.Serviceability}"><c:StatusBadge Status="{Binding Quick.Identity.ServiceabilityCode}" /></c:Fact>
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding Quick.Current}" Focusable="False" Margin="0,6,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <WrapPanel>
+                        <c:Fact Label="{l:T Facet.Location}"><TextBlock Text="{Binding StoreName}" /></c:Fact>
+                        <c:Fact Label="{l:T Facet.Assigned}"><TextBlock Text="{Binding AssignedPersonName, TargetNullValue='—'}" /></c:Fact>
+                      </WrapPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" Margin="0,14,0,0" Content="{l:T Weapons.OpenFull}"
+                        Command="{Binding OpenCommand}" CommandParameter="{Binding Selected}" />
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </DockPanel>
+  </DataTemplate>
+
+  <!-- ============================== Weapon record ============================== -->
+  <DataTemplate DataType="{x:Type p:WeaponRecordViewModel}">
+    <c:StatePanel State="{Binding State}" Error="{Binding LoadError}" RetryCommand="{Binding RefreshCommand}">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Style="{StaticResource Panel}" Margin="0,0,0,12">
+          <StackPanel>
+            <TextBlock Text="{Binding Heading}" Style="{StaticResource Text.Reference}" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Identity.Nomenclature}" Style="{StaticResource Text.Strong}" Margin="0,2,0,0" />
+            <TextBlock Text="{l:T Weapon.NoAssetId}" Style="{StaticResource Text.Caption}" Margin="0,4,0,0" Visibility="{Binding HasAssetId, Converter={StaticResource BoolToCollapsed}}" />
+          </StackPanel>
+        </Border>
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Overview}" IsChecked="{Binding IsOverview, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Overview" Margin="0,0,6,6" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Identification}" IsChecked="{Binding IsIdentification, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Identification" Margin="0,0,6,6" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Current}" IsChecked="{Binding IsCurrent, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Current" Margin="0,0,6,6" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Assignments}" IsChecked="{Binding IsAssignments, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Assignments" Margin="0,0,6,6" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Receipts}" IsChecked="{Binding IsReceipts, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Receipts" Margin="0,0,6,6" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Transactions}" IsChecked="{Binding IsTransactions, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Transactions" Margin="0,0,6,6" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Maintenance}" IsChecked="{Binding IsMaintenance, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Maintenance" Margin="0,0,6,6" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Inspections}" IsChecked="{Binding IsInspections, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Inspections" Margin="0,0,6,6" />
+        <RadioButton Style="{StaticResource Segment}" GroupName="wtab" Content="{l:T Weapon.Tab.Audit}" IsChecked="{Binding IsAudit, Mode=OneWay}"
+                     Command="{Binding ShowTabCommand}" CommandParameter="Audit" Margin="0,0,6,6" />
+        </WrapPanel>
+        <Border Style="{StaticResource Panel}">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+          <StackPanel Visibility="{Binding IsOverview, Converter={StaticResource BoolToVisible}}">
+            <WrapPanel>
+              <c:Fact Label="{l:T Weapon.F.Model}"><TextBlock Text="{Binding Identity.Nomenclature}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Category}"><TextBlock Text="{Binding Identity.CategoryName}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Serial}"><TextBlock Text="{Binding Identity.SerialNumber}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Chc}"><TextBlock Text="{Binding Identity.ChcNumber}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.ManufacturerSerial}"><TextBlock Text="{Binding Identity.ManufacturerSerial}" TextWrapping="Wrap" /></c:Fact>
+            </WrapPanel>
+            <WrapPanel Margin="0,8,0,0">
+              <c:Fact Label="{l:T Weapon.F.Charge}"><c:StatusBadge Status="{Binding Identity.ChargeStatusCode}" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Serviceability}"><c:StatusBadge Status="{Binding Identity.ServiceabilityCode}" /></c:Fact>
+            </WrapPanel>
+          </StackPanel>
+          <StackPanel Visibility="{Binding IsIdentification, Converter={StaticResource BoolToVisible}}">
+            <WrapPanel>
+              <c:Fact Label="{l:T Weapon.F.AssetId}"><TextBlock Text="{Binding Identity.AssetId}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Serial}"><TextBlock Text="{Binding Identity.SerialNumber}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Chc}"><TextBlock Text="{Binding Identity.ChcNumber}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.ManufacturerSerial}"><TextBlock Text="{Binding Identity.ManufacturerSerial}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Manufacturer}"><TextBlock Text="{Binding Identity.Manufacturer}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Calibre}"><TextBlock Text="{Binding Identity.Calibre}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Description}"><TextBlock Text="{Binding Identity.Description}" TextWrapping="Wrap" /></c:Fact>
+              <c:Fact Label="{l:T Weapon.F.Remarks}"><TextBlock Text="{Binding Identity.Remarks}" TextWrapping="Wrap" /></c:Fact>
+            </WrapPanel>
+            <ItemsControl ItemsSource="{Binding Record.OtherIdentifiers}" Focusable="False" Margin="0,8,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate><c:Fact Label="{Binding TypeName}"><TextBlock Text="{Binding Value}" /></c:Fact></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <StackPanel Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisible}}">
+            <TextBlock Text="{l:T Weapon.NotInStock}" Style="{StaticResource Text.Secondary}" Visibility="{Binding NotInStock, Converter={StaticResource BoolToVisible}}" />
+            <ItemsControl ItemsSource="{Binding Record.Current}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <WrapPanel>
+                    <c:Fact Label="{l:T Facet.Owner}"><TextBlock Text="{Binding OwnerUnitName}" /></c:Fact>
+                    <c:Fact Label="{l:T Facet.Location}"><TextBlock Text="{Binding StoreName}" /></c:Fact>
+                    <c:Fact Label="{l:T Facet.Presence}"><c:StatusBadge Status="{Binding PresenceCode}" /></c:Fact>
+                    <c:Fact Label="{l:T Facet.Custodian}"><TextBlock Text="{Binding CustodianName}" /></c:Fact>
+                    <c:Fact Label="{l:T Facet.Assigned}"><TextBlock Text="{Binding AssignedPersonName}" /></c:Fact>
+                  </WrapPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <StackPanel Visibility="{Binding IsAssignments, Converter={StaticResource BoolToVisible}}">
+            <TextBlock Text="{Binding Record.HistoryLimitation}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <TextBlock Text="{l:T Weapon.NoHolders}" Style="{StaticResource Text.Secondary}" Margin="0,0,0,8" Visibility="{Binding NoHolders, Converter={StaticResource BoolToVisible}}" />
+            <DataGrid ItemsSource="{Binding Holders}" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled" MaxHeight="420" AutomationProperties.Name="{l:T Weapon.Tab.Holders}">
+              <DataGrid.Columns>
+              <DataGridTextColumn Header="{l:T Weapon.Col.Holder}" Binding="{Binding A}" Width="2*" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Number}" Binding="{Binding B}" Width="110" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.From}" Binding="{Binding C}" Width="2*" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.To}" Binding="{Binding D}" Width="2*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+          <StackPanel Visibility="{Binding IsReceipts, Converter={StaticResource BoolToVisible}}">
+            <TextBlock Text="{Binding Record.HistoryLimitation}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <DataGrid ItemsSource="{Binding Receipts}" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled" MaxHeight="420" AutomationProperties.Name="{l:T Weapon.Tab.Receipts}">
+              <DataGrid.Columns>
+              <DataGridTextColumn Header="{l:T Weapon.Col.When}" Binding="{Binding A}" Width="150" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Document}" Binding="{Binding B}" Width="150" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.What}" Binding="{Binding C}" Width="2*" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Where}" Binding="{Binding D}" Width="2*" />
+              <DataGridTemplateColumn Width="Auto">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Button Style="{StaticResource Button.Subtle}" Content="{l:T Weapon.OpenRecord}" ToolTip="{l:T Weapon.OpenDocument.Tip}"
+                            Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+          <StackPanel Visibility="{Binding IsTransactions, Converter={StaticResource BoolToVisible}}">
+            <TextBlock Text="{Binding Record.HistoryLimitation}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <DataGrid ItemsSource="{Binding Transactions}" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled" MaxHeight="420" AutomationProperties.Name="{l:T Weapon.Tab.Transactions}">
+              <DataGrid.Columns>
+              <DataGridTextColumn Header="{l:T Weapon.Col.When}" Binding="{Binding A}" Width="150" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Document}" Binding="{Binding B}" Width="150" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.What}" Binding="{Binding C}" Width="2*" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Where}" Binding="{Binding D}" Width="2*" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Holder}" Binding="{Binding E}" Width="*" />
+              <DataGridTemplateColumn Width="Auto">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <Button Style="{StaticResource Button.Subtle}" Content="{l:T Weapon.OpenRecord}" ToolTip="{l:T Weapon.OpenDocument.Tip}"
+                            Command="{Binding DataContext.OpenDocumentCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+          <StackPanel Visibility="{Binding IsMaintenance, Converter={StaticResource BoolToVisible}}">
+            <DataGrid ItemsSource="{Binding Maintenance}" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled" MaxHeight="420" AutomationProperties.Name="{l:T Weapon.Tab.Maintenance}">
+              <DataGrid.Columns>
+              <DataGridTextColumn Header="{l:T Weapon.Col.Kind}" Binding="{Binding A}" Width="100" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Number}" Binding="{Binding B}" Width="130" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.When}" Binding="{Binding C}" Width="150" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Status}" Binding="{Binding D}" Width="130" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Detail}" Binding="{Binding E}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+          <StackPanel Visibility="{Binding IsInspections, Converter={StaticResource BoolToVisible}}">
+            <DataGrid ItemsSource="{Binding Inspections}" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled" MaxHeight="420" AutomationProperties.Name="{l:T Weapon.Tab.Inspections}">
+              <DataGrid.Columns>
+              <DataGridTextColumn Header="{l:T Weapon.Col.Number}" Binding="{Binding A}" Width="150" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.When}" Binding="{Binding B}" Width="150" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Result}" Binding="{Binding C}" Width="130" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Status}" Binding="{Binding D}" Width="130" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Detail}" Binding="{Binding E}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+          <StackPanel Visibility="{Binding IsAudit, Converter={StaticResource BoolToVisible}}">
+            <TextBlock Text="{l:T Weapon.AuditHidden}" Style="{StaticResource Text.Secondary}" Visibility="{Binding HasAudit, Converter={StaticResource BoolToCollapsed}}" />
+            <DataGrid ItemsSource="{Binding Audit}" IsReadOnly="True" HorizontalScrollBarVisibility="Disabled" MaxHeight="420" AutomationProperties.Name="{l:T Weapon.Tab.Audit}">
+              <DataGrid.Columns>
+              <DataGridTextColumn Header="{l:T Weapon.Col.When}" Binding="{Binding A}" Width="170" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.User}" Binding="{Binding B}" Width="150" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Action}" Binding="{Binding C}" Width="110" />
+              <DataGridTextColumn Header="{l:T Weapon.Col.Detail}" Binding="{Binding D}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </DockPanel>
+    </c:StatePanel>
+  </DataTemplate>
+</ResourceDictionary>

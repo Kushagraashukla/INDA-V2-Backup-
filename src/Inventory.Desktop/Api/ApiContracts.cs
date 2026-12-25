@@ -114,7 +114,8 @@ public sealed record HoldingView(
     Guid? CustodianPersonId,
     Guid? AssignedPersonId,
     Guid? AssignedTeamId,
-    int Quantity);
+    int Quantity,
+    string? AssetId = null);
 
 public sealed record StockPositionLine(Guid ItemTypeId, string ItemCode, string Nomenclature, string TrackingModeCode, int InStore, int OutOnDuty, int AwayForMaintenance, int Total);
 

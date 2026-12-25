@@ -31,6 +31,7 @@ public static class SchemaSql
         public const string ResponseTemplate = "mnt_inspection_response: checklist item is not from the inspection's template";
         public const string RepairFlowCaseItem = "mnt_repair_flow: case belongs to a different item";
         public const string CaseItemLocked = "mnt_case: item cannot change while a repair flow references the case";
+        public const string AssetIdImmutable = "inv_serialized_item: the Asset ID is permanent and cannot be changed";
         public const string DemandLineEditable = "dmd_demand_line: lines can be changed only while the demand is a draft or returned for correction";
     }
 
@@ -48,6 +49,7 @@ public static class SchemaSql
         "mnt_inspection_type", "mnt_checklist_template", "mnt_schedule", "mnt_inspection", "mnt_defect", "mnt_case",
         "mnt_repair_flow", "mnt_repair_demand", "mnt_repair_dispatch", "mnt_repair_review",
         "rec_verification", "rec_discrepancy",
+        "rcp_expected_receipt", "rcp_expected_receipt_line", "rcp_board_setting", "rcp_board_setting_member", "rcp_receipt_board_member", "rcp_receipt_check", "rcp_receipt_discrepancy",
         "dmd_demand", "dmd_permanent_issue", "dmd_issue_reservation", "dmd_issue_order", "dmd_issue_handover", "dmd_delegation",
     ];
 
@@ -226,6 +228,11 @@ public static class SchemaSql
             "BEFORE UPDATE OF item_type_id ON inv_serialized_item",
             "(SELECT tracking_mode_code FROM inv_item_type WHERE id = NEW.item_type_id) IS NOT 'SERIALIZED'",
             Messages.SerializedItemType),
+        Trigger(
+            "trg_inv_serialized_item_asset_id_immutable",
+            "BEFORE UPDATE OF asset_id ON inv_serialized_item",
+            "OLD.asset_id IS NOT NULL AND NEW.asset_id IS NOT OLD.asset_id",
+            Messages.AssetIdImmutable),
         Trigger(
             "trg_inv_lot_type_insert",
             "BEFORE INSERT ON inv_lot",

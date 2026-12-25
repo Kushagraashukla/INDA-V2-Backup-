@@ -9,6 +9,7 @@ using Inventory.Application.Modules.Inventory;
 using Inventory.Application.Modules.Maintenance;
 using Inventory.Application.Modules.Organization;
 using Inventory.Application.Modules.Personnel;
+using Inventory.Application.Modules.Receipts;
 using Inventory.Application.Modules.Reconciliation;
 using Inventory.Application.Modules.Reporting;
 using Inventory.Application.Modules.Transactions;
@@ -36,6 +37,9 @@ public static class DependencyInjection
         services.AddScoped<PermissionCatalogSeeder>();
         services.AddScoped<CatalogueService>();
         services.AddScoped<StockPositionQueries>();
+        services.AddScoped<WeaponQueries>();
+        services.AddScoped<ReceiptService>();
+        services.AddScoped<ReceiptQueries>();
         services.AddScoped<SystemActor>();
         services.AddScoped<SessionService>();
 

@@ -187,9 +187,9 @@ internal sealed class RecordNumbers(InventoryDbContext db) : IRecordNumbers
         }
 
         // W1 numbers follow the approved workflow's DEM-yyyy-nnnn, IO-yyyy-nnnn, ISV-yyyy-nnnn.
-        if (series is RecordSeries.PermanentDemand or RecordSeries.IssueOrder or RecordSeries.IssueVoucher or RecordSeries.DutyIndent)
+        if (series is RecordSeries.PermanentDemand or RecordSeries.IssueOrder or RecordSeries.IssueVoucher or RecordSeries.DutyIndent or RecordSeries.ExpectedReceipt)
         {
-            var dashed = series switch { RecordSeries.PermanentDemand => "DEM", RecordSeries.IssueOrder => "IO", RecordSeries.DutyIndent => "IND", _ => "ISV" };
+            var dashed = series switch { RecordSeries.PermanentDemand => "DEM", RecordSeries.IssueOrder => "IO", RecordSeries.DutyIndent => "IND", RecordSeries.ExpectedReceipt => "ERC", _ => "ISV" };
             var begin = FormattableString.Invariant($"{dashed}-{year}-");
             var used = series switch
             {
@@ -199,6 +199,8 @@ internal sealed class RecordNumbers(InventoryDbContext db) : IRecordNumbers
                     + Pending<Domain.Modules.Demands.IssueOrder>(e => e.OrderNumber ?? string.Empty, begin),
                 RecordSeries.DutyIndent => await db.DutyIndents.CountAsync(e => e.IndentNumber.StartsWith(begin), cancellationToken).ConfigureAwait(false)
                     + Pending<Domain.Modules.Demands.DutyIndent>(e => e.IndentNumber, begin),
+                RecordSeries.ExpectedReceipt => await db.ExpectedReceipts.CountAsync(e => e.ReceiptNumber.StartsWith(begin), cancellationToken).ConfigureAwait(false)
+                    + Pending<Domain.Modules.Receipts.ExpectedReceipt>(e => e.ReceiptNumber, begin),
                 _ => await db.IssueHandovers.CountAsync(e => e.VoucherNumber.StartsWith(begin), cancellationToken).ConfigureAwait(false)
                     + Pending<Domain.Modules.Demands.IssueHandover>(e => e.VoucherNumber, begin),
             };

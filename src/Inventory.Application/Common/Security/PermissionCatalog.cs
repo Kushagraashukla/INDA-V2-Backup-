@@ -48,6 +48,10 @@ public static class PermissionCatalog
     public const string DutyIssue = "duty.issue";
     public const string DutyVerify = "duty.verify";
     public const string DutyAcknowledge = "duty.acknowledge";
+    public const string ReceiptRegister = "rcp.register";
+    public const string ReceiptEnter = "rcp.enter";
+    public const string ReceiptAccept = "rcp.accept";
+    public const string ReceiptCustody = "rcp.custody";
 
     /// <summary>Every permission: code, owning module code (T19 check list) and description.</summary>
     public static IReadOnlyList<(string Code, string Module, string Description)> All { get; } =
@@ -90,6 +94,10 @@ public static class PermissionCatalog
         (DutyIssue, "DMD", "Prepare duty issues and returns by serial, record return condition and interim handovers (Kote NCO, W2 steps 3 and 6)"),
         (DutyVerify, "DMD", "Counter-check duty issues and returns against the indent and close the duty day (Kote JCO, W2 steps 4, 6 and 7)"),
         (DutyAcknowledge, "DMD", "Record a soldier's acknowledgement of duty receipt at the counter (Company Havildar, W2 step 5)"),
+        (ReceiptRegister, "TRX", "Register an expected receipt of arms or equipment on its authority (Quartermaster, Workflow 5 step 1)"),
+        (ReceiptEnter, "TRX", "Enter the received items' serials and particulars and prepare the draft receipt voucher (Kote NCO, Workflow 5 step 3)"),
+        (ReceiptAccept, "TRX", "Accept a certified receipt into the primary account (Quartermaster, Workflow 5 step 5)"),
+        (ReceiptCustody, "TRX", "Take custody of accepted items and record them in the Kote register (Kote JCO, Workflow 5 step 6)"),
         (MaintenanceCertify, "MNT", "Certify serviceability: ask for return to service or close a case as not rectifiable (armourer / technical authority only; Kote SOP #137)"),
     ];
 }
